@@ -1,5 +1,6 @@
 package com.example.gamerest.controller;
 
+import com.example.gamerest.dto.FinalizarRequest;
 import com.example.gamerest.dto.InscripcionRequest;
 import com.example.gamerest.dto.TorneoRequest;
 import com.example.gamerest.dto.TorneoResponse;
@@ -63,6 +64,29 @@ public class TorneoController {
     public ResponseEntity<Void> eliminar(@PathVariable String id) {
         torneoService.eliminar(id);
         return ResponseEntity.noContent().build();
+    }
+
+    // Iniciar torneo (INSCRIPCIONES -> EN_CURSO)
+    @PostMapping("/{id}/iniciar")
+    public ResponseEntity<TorneoResponse> iniciar(@PathVariable String id) {
+        return ResponseEntity.ok(torneoService.iniciar(id));
+    }
+
+    // Finalizar torneo (EN_CURSO -> FINALIZADO) registrando al ganador
+    @PostMapping("/{id}/finalizar")
+    public ResponseEntity<TorneoResponse> finalizar(
+            @PathVariable String id,
+            @Valid @RequestBody FinalizarRequest request
+    ) {
+        return ResponseEntity.ok(
+                torneoService.finalizar(id, request.getGanadorId())
+        );
+    }
+
+    // Cancelar torneo (INSCRIPCIONES o EN_CURSO -> CANCELADO)
+    @PostMapping("/{id}/cancelar")
+    public ResponseEntity<TorneoResponse> cancelar(@PathVariable String id) {
+        return ResponseEntity.ok(torneoService.cancelar(id));
     }
 
     // Inscribir jugador o equipo

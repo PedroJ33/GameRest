@@ -47,10 +47,15 @@ public class Torneo {
 
     private List<String> inscritos = new ArrayList<>();
 
+    // Se registra al finalizar el torneo
+    @Field("ganador_id")
+    private String ganadorId;
+
     public enum Estado {
         INSCRIPCIONES,
         EN_CURSO,
-        FINALIZADO
+        FINALIZADO,
+        CANCELADO
     }
 
     public enum Formato {

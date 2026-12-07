@@ -23,4 +23,5 @@ public class TorneoResponse {
     private Torneo.Formato formato;
     private Torneo.Tipo tipo;
     private List<String> inscritos;
+    private String ganadorId;
 }

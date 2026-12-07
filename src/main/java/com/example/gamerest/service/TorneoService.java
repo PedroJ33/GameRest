@@ -24,6 +24,8 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 @Service
 public class TorneoService {
 
+    private static final int MIN_INSCRITOS = 16;
+
     private final TorneoRepository torneoRepository;
     private final VideojuegoRepository videojuegoRepository;
     private final MongoTemplate mongoTemplate;
@@ -191,6 +193,117 @@ public class TorneoService {
         return convertirRespuesta(obtenerTorneo(id));
     }
 
+    // ---------- Ciclo de vida ----------
+
+    // INSCRIPCIONES -> EN_CURSO (requiere un mínimo de inscritos)
+    public TorneoResponse iniciar(String id) {
+
+        Torneo torneo = obtenerTorneo(id);
+
+        if (torneo.getEstado() != Torneo.Estado.INSCRIPCIONES) {
+            throw new ResponseStatusException(
+                    CONFLICT, "Solo se puede iniciar un torneo en inscripciones"
+            );
+        }
+
+        if (torneo.getInscritos().size() < MIN_INSCRITOS) {
+            throw new ResponseStatusException(
+                    CONFLICT,
+                    "Se necesitan al menos " + MIN_INSCRITOS
+                            + " inscritos para iniciar el torneo"
+            );
+        }
+
+        // El filtro repite el estado y el mínimo de inscritos para que un
+        // retiro o un inicio simultáneo no deje el torneo en un estado inválido.
+        Query query = conEstado(id, Torneo.Estado.INSCRIPCIONES)
+                .addCriteria(Criteria
+                        .where("inscritos." + (MIN_INSCRITOS - 1))
+                        .exists(true));
+
+        if (mongoTemplate.updateFirst(
+                query,
+                new Update().set("estado", Torneo.Estado.EN_CURSO),
+                Torneo.class
+        ).getMatchedCount() == 0) {
+            throw new ResponseStatusException(
+                    CONFLICT, "No se pudo iniciar el torneo, intenta de nuevo"
+            );
+        }
+
+        return convertirRespuesta(obtenerTorneo(id));
+    }
+
+    // EN_CURSO -> FINALIZADO (registra al ganador, que debe estar inscrito)
+    public TorneoResponse finalizar(String id, String ganadorId) {
+
+        Torneo torneo = obtenerTorneo(id);
+
+        if (torneo.getEstado() != Torneo.Estado.EN_CURSO) {
+            throw new ResponseStatusException(
+                    CONFLICT, "Solo se puede finalizar un torneo en curso"
+            );
+        }
+
+        if (!torneo.getInscritos().contains(ganadorId)) {
+            throw new ResponseStatusException(
+                    BAD_REQUEST, "El ganador debe ser un participante inscrito"
+            );
+        }
+
+        if (mongoTemplate.updateFirst(
+                conEstado(id, Torneo.Estado.EN_CURSO),
+                new Update()
+                        .set("estado", Torneo.Estado.FINALIZADO)
+                        .set("ganadorId", ganadorId),
+                Torneo.class
+        ).getMatchedCount() == 0) {
+            throw new ResponseStatusException(
+                    CONFLICT, "El torneo ya no está en curso"
+            );
+        }
+
+        // Pendiente (RF-24): actualizar torneos ganados del jugador o equipo
+        // y evaluar logros cuando existan esas entidades.
+
+        return convertirRespuesta(obtenerTorneo(id));
+    }
+
+    // INSCRIPCIONES o EN_CURSO -> CANCELADO (no se puede cancelar un
+    // torneo finalizado ni uno ya cancelado)
+    public TorneoResponse cancelar(String id) {
+
+        Torneo torneo = obtenerTorneo(id);
+
+        if (torneo.getEstado() == Torneo.Estado.FINALIZADO
+                || torneo.getEstado() == Torneo.Estado.CANCELADO) {
+            throw new ResponseStatusException(
+                    CONFLICT,
+                    "No se puede cancelar un torneo " + torneo.getEstado()
+            );
+        }
+
+        Query query = new Query(
+                Criteria.where("id").is(id)
+                        .and("estado").in(
+                                Torneo.Estado.INSCRIPCIONES,
+                                Torneo.Estado.EN_CURSO
+                        )
+        );
+
+        if (mongoTemplate.updateFirst(
+                query,
+                new Update().set("estado", Torneo.Estado.CANCELADO),
+                Torneo.class
+        ).getMatchedCount() == 0) {
+            throw new ResponseStatusException(
+                    CONFLICT, "El torneo ya no se puede cancelar"
+            );
+        }
+
+        return convertirRespuesta(obtenerTorneo(id));
+    }
+
     // ---------- Auxiliares ----------
 
     private Torneo obtenerTorneo(String id) {
@@ -200,12 +313,16 @@ public class TorneoService {
                 ));
     }
 
+    // Filtro: torneo con ese id que está en el estado indicado
+    private Query conEstado(String id, Torneo.Estado estado) {
+        return new Query(
+                Criteria.where("id").is(id).and("estado").is(estado)
+        );
+    }
+
     // Filtro: torneo con ese id que sigue abierto a inscripciones
     private Query enInscripciones(String id) {
-        return new Query(
-                Criteria.where("id").is(id)
-                        .and("estado").is(Torneo.Estado.INSCRIPCIONES)
-        );
+        return conEstado(id, Torneo.Estado.INSCRIPCIONES);
     }
 
     private void validar(TorneoRequest request) {
@@ -244,7 +361,8 @@ public class TorneoService {
                 torneo.getFechaFin(),
                 torneo.getFormato(),
                 torneo.getTipo(),
-                torneo.getInscritos()
+                torneo.getInscritos(),
+                torneo.getGanadorId()
         );
     }
 }
