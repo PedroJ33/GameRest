@@ -1,0 +1,65 @@
+package com.example.gamerest.entity;
+
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Document(collection = "torneos")
+public class Torneo {
+
+    @Id
+    private String id;
+
+    private String nombre;
+
+    // Referencia a videojuegos._id
+    @Field("videojuego_id")
+    private String videojuegoId;
+
+    // Referencia a temporadas._id
+    @Field("temporada_id")
+    private String temporadaId;
+
+    private Estado estado = Estado.INSCRIPCIONES;
+
+    @Field("fecha_inicio")
+    private LocalDate fechaInicio;
+
+    @Field("fecha_fin")
+    private LocalDate fechaFin;
+
+    private Formato formato;
+
+    // INDIVIDUAL: ids de jugadores. EQUIPOS: ids de equipos.
+    private Tipo tipo;
+
+    private List<String> inscritos = new ArrayList<>();
+
+    public enum Estado {
+        INSCRIPCIONES,
+        EN_CURSO,
+        FINALIZADO
+    }
+
+    public enum Formato {
+        LIGA,
+        ELIMINACION_DIRECTA
+    }
+
+    public enum Tipo {
+        INDIVIDUAL,
+        EQUIPOS
+    }
+}
