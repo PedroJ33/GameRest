@@ -1,6 +1,7 @@
 package com.example.gamerest.controller;
 
-import com.example.gamerest.dto.FinalizarRequest;
+import com.example.gamerest.dto.FaseRequest;
+import com.example.gamerest.dto.GanadorRequest;
 import com.example.gamerest.dto.InscripcionRequest;
 import com.example.gamerest.dto.TorneoRequest;
 import com.example.gamerest.dto.TorneoResponse;
@@ -76,10 +77,36 @@ public class TorneoController {
     @PostMapping("/{id}/finalizar")
     public ResponseEntity<TorneoResponse> finalizar(
             @PathVariable String id,
-            @Valid @RequestBody FinalizarRequest request
+            @Valid @RequestBody GanadorRequest request
     ) {
         return ResponseEntity.ok(
                 torneoService.finalizar(id, request.getGanadorId())
+        );
+    }
+
+    // Programar una fase o ronda con sus enfrentamientos
+    @PostMapping("/{id}/fases")
+    public ResponseEntity<TorneoResponse> agregarFase(
+            @PathVariable String id,
+            @Valid @RequestBody FaseRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(torneoService.agregarFase(id, request));
+    }
+
+    // Registrar el ganador de un enfrentamiento
+    @PostMapping("/{id}/fases/{orden}/enfrentamientos/{numero}/ganador")
+    public ResponseEntity<TorneoResponse> registrarGanadorEnfrentamiento(
+            @PathVariable String id,
+            @PathVariable Integer orden,
+            @PathVariable Integer numero,
+            @Valid @RequestBody GanadorRequest request
+    ) {
+        return ResponseEntity.ok(
+                torneoService.registrarGanadorEnfrentamiento(
+                        id, orden, numero, request.getGanadorId()
+                )
         );
     }
 

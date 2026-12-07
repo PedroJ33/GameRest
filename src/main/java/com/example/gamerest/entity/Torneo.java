@@ -47,9 +47,45 @@ public class Torneo {
 
     private List<String> inscritos = new ArrayList<>();
 
+    // Fases o rondas programadas, en orden (RF-22)
+    private List<Fase> fases = new ArrayList<>();
+
     // Se registra al finalizar el torneo
     @Field("ganador_id")
     private String ganadorId;
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class Fase {
+
+        private String nombre;
+
+        // Posición de la fase dentro del torneo, empieza en 1
+        private Integer orden;
+
+        private List<Enfrentamiento> enfrentamientos = new ArrayList<>();
+    }
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class Enfrentamiento {
+
+        // Posición dentro de la fase, empieza en 1
+        private Integer numero;
+
+        @Field("participante_a_id")
+        private String participanteAId;
+
+        @Field("participante_b_id")
+        private String participanteBId;
+
+        @Field("ganador_id")
+        private String ganadorId;
+    }
 
     public enum Estado {
         INSCRIPCIONES,

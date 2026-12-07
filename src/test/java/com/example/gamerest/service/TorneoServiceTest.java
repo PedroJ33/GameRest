@@ -3,6 +3,8 @@ package com.example.gamerest.service;
 import com.example.gamerest.dto.TorneoRequest;
 import com.example.gamerest.entity.Torneo;
 import com.example.gamerest.entity.Videojuego;
+import com.example.gamerest.dto.FaseRequest;
+import com.example.gamerest.repository.JugadorRepository;
 import com.example.gamerest.repository.TorneoRepository;
 import com.example.gamerest.repository.VideojuegoRepository;
 import com.mongodb.client.result.UpdateResult;
@@ -28,9 +30,10 @@ class TorneoServiceTest {
 
     private final TorneoRepository torneoRepository = mock(TorneoRepository.class);
     private final VideojuegoRepository videojuegoRepository = mock(VideojuegoRepository.class);
+    private final JugadorRepository jugadorRepository = mock(JugadorRepository.class);
     private final MongoTemplate mongoTemplate = mock(MongoTemplate.class);
-    private final TorneoService service =
-            new TorneoService(torneoRepository, videojuegoRepository, mongoTemplate);
+    private final TorneoService service = new TorneoService(
+            torneoRepository, videojuegoRepository, jugadorRepository, mongoTemplate);
 
     private TorneoRequest request() {
         TorneoRequest r = new TorneoRequest();
@@ -181,5 +184,188 @@ class TorneoServiceTest {
                 .thenReturn(UpdateResult.acknowledged(0, 0L, null));
 
         assertThrows(ResponseStatusException.class, () -> service.cancelar("x"));
+    }
+
+    // ---------- Validación de jugadores inscritos ----------
+
+    @Test
+    void inscribirRechazaJugadorInexistenteEnTorneoIndividual() {
+        Torneo t = torneo(Torneo.Estado.INSCRIPCIONES, List.of());
+        t.setTipo(Torneo.Tipo.INDIVIDUAL);
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(t));
+        when(jugadorRepository.existsById("fantasma")).thenReturn(false);
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> service.inscribir("x", "fantasma"));
+        assertEquals(400, e.getStatusCode().value());
+        verify(mongoTemplate, never()).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    @Test
+    void inscribirEnTorneoDeEquiposNoConsultaJugadores() {
+        Torneo t = torneo(Torneo.Estado.INSCRIPCIONES, List.of());
+        t.setTipo(Torneo.Tipo.EQUIPOS);
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(t));
+        when(mongoTemplate.updateFirst(any(), any(), eq(Torneo.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+
+        service.inscribir("x", "equipo1");
+
+        verify(jugadorRepository, never()).existsById(any());
+    }
+
+    // ---------- Fases y rondas ----------
+
+    private FaseRequest fase(String... parejas) {
+        FaseRequest f = new FaseRequest();
+        f.setNombre("Ronda");
+        List<FaseRequest.EnfrentamientoRequest> lista = new ArrayList<>();
+        for (int i = 0; i < parejas.length; i += 2) {
+            FaseRequest.EnfrentamientoRequest e = new FaseRequest.EnfrentamientoRequest();
+            e.setParticipanteAId(parejas[i]);
+            e.setParticipanteBId(parejas[i + 1]);
+            lista.add(e);
+        }
+        f.setEnfrentamientos(lista);
+        return f;
+    }
+
+    private Torneo enCurso(Torneo.Formato formato, List<Torneo.Fase> fases) {
+        Torneo t = torneo(Torneo.Estado.EN_CURSO, List.of("a", "b", "c", "d"));
+        t.setFormato(formato);
+        t.setFases(new ArrayList<>(fases));
+        return t;
+    }
+
+    private Torneo.Fase faseGuardada(int orden, String[][] parejasYGanador) {
+        List<Torneo.Enfrentamiento> es = new ArrayList<>();
+        for (int i = 0; i < parejasYGanador.length; i++) {
+            String[] p = parejasYGanador[i];
+            es.add(new Torneo.Enfrentamiento(i + 1, p[0], p[1], p.length > 2 ? p[2] : null));
+        }
+        return new Torneo.Fase("Ronda", orden, es);
+    }
+
+    @Test
+    void agregarFaseRechazaSiNoEstaEnCurso() {
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(
+                torneo(Torneo.Estado.INSCRIPCIONES, List.of("a", "b"))));
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> service.agregarFase("x", fase("a", "b")));
+        assertEquals(409, e.getStatusCode().value());
+    }
+
+    @Test
+    void agregarFaseRechazaParticipanteNoInscrito() {
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(enCurso(Torneo.Formato.LIGA, List.of())));
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> service.agregarFase("x", fase("a", "zzz")));
+        assertEquals(400, e.getStatusCode().value());
+        verify(mongoTemplate, never()).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    @Test
+    void agregarFaseRechazaEnfrentamientoContraSiMismo() {
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(enCurso(Torneo.Formato.LIGA, List.of())));
+
+        assertThrows(ResponseStatusException.class, () -> service.agregarFase("x", fase("a", "a")));
+    }
+
+    @Test
+    void eliminacionRechazaParticipanteRepetidoEnLaMismaFase() {
+        when(torneoRepository.findById("x")).thenReturn(
+                Optional.of(enCurso(Torneo.Formato.ELIMINACION_DIRECTA, List.of())));
+
+        assertThrows(ResponseStatusException.class, () -> service.agregarFase("x", fase("a", "b", "a", "c")));
+    }
+
+    @Test
+    void ligaPermiteQueUnParticipanteJuegueVariasVecesEnLaFase() {
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(enCurso(Torneo.Formato.LIGA, List.of())));
+        when(mongoTemplate.updateFirst(any(), any(), eq(Torneo.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+
+        service.agregarFase("x", fase("a", "b", "a", "c"));
+
+        verify(mongoTemplate).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    @Test
+    void eliminacionRechazaSiLaFaseAnteriorTieneEnfrentamientosSinGanador() {
+        Torneo.Fase anterior = faseGuardada(1, new String[][]{{"a", "b", "a"}, {"c", "d"}});
+        when(torneoRepository.findById("x")).thenReturn(
+                Optional.of(enCurso(Torneo.Formato.ELIMINACION_DIRECTA, List.of(anterior))));
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> service.agregarFase("x", fase("a", "c")));
+        assertEquals(409, e.getStatusCode().value());
+    }
+
+    @Test
+    void eliminacionRechazaSiLaSiguienteRondaNoSonLosGanadores() {
+        Torneo.Fase anterior = faseGuardada(1, new String[][]{{"a", "b", "a"}, {"c", "d", "c"}});
+        when(torneoRepository.findById("x")).thenReturn(
+                Optional.of(enCurso(Torneo.Formato.ELIMINACION_DIRECTA, List.of(anterior))));
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> service.agregarFase("x", fase("a", "d")));
+        assertEquals(400, e.getStatusCode().value());
+    }
+
+    @Test
+    void eliminacionRechazaFasesDespuesDeLaFinal() {
+        Torneo.Fase finalFase = faseGuardada(1, new String[][]{{"a", "b", "a"}});
+        when(torneoRepository.findById("x")).thenReturn(
+                Optional.of(enCurso(Torneo.Formato.ELIMINACION_DIRECTA, List.of(finalFase))));
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> service.agregarFase("x", fase("a", "b")));
+        assertEquals(409, e.getStatusCode().value());
+    }
+
+    @Test
+    void eliminacionAceptaLaSiguienteRondaConLosGanadores() {
+        Torneo.Fase anterior = faseGuardada(1, new String[][]{{"a", "b", "a"}, {"c", "d", "c"}});
+        when(torneoRepository.findById("x")).thenReturn(
+                Optional.of(enCurso(Torneo.Formato.ELIMINACION_DIRECTA, List.of(anterior))));
+        when(mongoTemplate.updateFirst(any(), any(), eq(Torneo.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+
+        service.agregarFase("x", fase("a", "c"));
+
+        verify(mongoTemplate).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    @Test
+    void ganadorDeEnfrentamientoDebeSerUnoDeSusParticipantes() {
+        Torneo.Fase f = faseGuardada(1, new String[][]{{"a", "b"}});
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(enCurso(Torneo.Formato.LIGA, List.of(f))));
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> service.registrarGanadorEnfrentamiento("x", 1, 1, "c"));
+        assertEquals(400, e.getStatusCode().value());
+    }
+
+    @Test
+    void ganadorDeEnfrentamientoNoSePuedeCambiar() {
+        Torneo.Fase f = faseGuardada(1, new String[][]{{"a", "b", "a"}});
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(enCurso(Torneo.Formato.LIGA, List.of(f))));
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> service.registrarGanadorEnfrentamiento("x", 1, 1, "b"));
+        assertEquals(409, e.getStatusCode().value());
+    }
+
+    @Test
+    void ganadorEnFaseOEnfrentamientoInexistenteDa404() {
+        Torneo.Fase f = faseGuardada(1, new String[][]{{"a", "b"}});
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(enCurso(Torneo.Formato.LIGA, List.of(f))));
+
+        assertEquals(404, assertThrows(ResponseStatusException.class,
+                () -> service.registrarGanadorEnfrentamiento("x", 9, 1, "a")).getStatusCode().value());
+        assertEquals(404, assertThrows(ResponseStatusException.class,
+                () -> service.registrarGanadorEnfrentamiento("x", 1, 9, "a")).getStatusCode().value());
     }
 }
