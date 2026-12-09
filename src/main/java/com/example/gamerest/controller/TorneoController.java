@@ -3,6 +3,7 @@ package com.example.gamerest.controller;
 import com.example.gamerest.dto.FaseRequest;
 import com.example.gamerest.dto.GanadorRequest;
 import com.example.gamerest.dto.InscripcionRequest;
+import com.example.gamerest.dto.PosicionResponse;
 import com.example.gamerest.dto.TorneoRequest;
 import com.example.gamerest.dto.TorneoResponse;
 import com.example.gamerest.entity.Torneo;
@@ -108,6 +109,14 @@ public class TorneoController {
                         id, orden, numero, request.getGanadorId()
                 )
         );
+    }
+
+    // Tabla de posiciones del torneo
+    @GetMapping("/{id}/clasificacion")
+    public ResponseEntity<List<PosicionResponse>> clasificacion(
+            @PathVariable String id
+    ) {
+        return ResponseEntity.ok(torneoService.clasificacion(id));
     }
 
     // Cancelar torneo (INSCRIPCIONES o EN_CURSO -> CANCELADO)

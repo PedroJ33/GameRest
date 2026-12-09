@@ -9,7 +9,8 @@ Rama: `feature/torneos_impl`
 - D-07, ciclo de vida: `POST /{id}/iniciar` (`INSCRIPCIONES → EN_CURSO`, mínimo 16 inscritos) y `POST /{id}/finalizar` (`EN_CURSO → FINALIZADO`, registra `ganadorId`, que debe estar inscrito) y `POST /{id}/cancelar` (`INSCRIPCIONES` o `EN_CURSO` → `CANCELADO`; no aplica a torneos finalizados ni ya cancelados). Sin retroceso. Un torneo cancelado conserva su historial y no se puede editar, inscribir ni eliminar.
 - Validación de jugadores inscritos (RF-21): en torneos `INDIVIDUAL` el participante debe existir en `jugadores` (400 si no). `master` con la Fase 2 de jugadores ya está integrado en la rama.
 - D-04, fases y rondas (RF-22): `POST /{id}/fases` programa la siguiente fase con sus enfrentamientos y `POST /{id}/fases/{orden}/enfrentamientos/{numero}/ganador` registra el ganador de un enfrentamiento. Solo con el torneo `EN_CURSO` y solo con participantes inscritos. En `ELIMINACION_DIRECTA` cada participante juega una vez por ronda, la siguiente ronda se arma exactamente con los ganadores de la anterior y no se permite ninguna fase después de la final. En `LIGA` un participante puede repetirse en una fase y no se exigen ganadores.
-- 28 pruebas unitarias con mocks (`TorneoServiceTest`).
+- D-06, clasificación (RF-48): `GET /{id}/clasificacion` calcula la tabla desde los enfrentamientos con ganador (3 puntos por victoria; orden por puntos y menos derrotas; empates comparten posición). Incluye a todos los inscritos. La copia vive en Redis (`torneo:{id}:clasificacion`, TTL 5 min, `ClasificacionCache`): se lee de ahí, se invalida al inscribir, retirar, agregar fase, registrar ganador o eliminar, y si Redis falla se calcula desde MongoDB. La conexión se configura con la variable de entorno `REDIS_URL` (`rediss://default:<token>@host:6379`).
+- 30 pruebas unitarias con mocks (`TorneoServiceTest`).
 - Probado con Playwright contra un MongoDB local (no Atlas): CRUD, inscripciones con jugadores reales, transiciones, un torneo de eliminación completo (16 → 8 → 4 → 2 → 1) y concurrencia.
 
 ## Pendiente
@@ -24,9 +25,7 @@ Rama: `feature/torneos_impl`
 
 ### Tareas siguientes de mi bloque
 - **D-05:** asociar partidas al torneo (mismo videojuego, participantes inscritos). Hoy el ganador de cada enfrentamiento lo registra el cliente; con D-05 debería salir de la partida, y el enfrentamiento necesitará un campo `partida_id`.
-- **D-06:** tabla de posiciones (`clasificacion`) y su copia en Redis.
 - Al finalizar: actualizar "torneos ganados" del jugador o equipo y evaluar logros (RF-24). El ganador hoy lo envía el cliente; con D-06 debería calcularse desde la clasificación.
-- Endpoint `GET /api/torneos/{id}/clasificacion` (RF-48).
 
 ## Riesgos
 

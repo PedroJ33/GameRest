@@ -1,5 +1,6 @@
 package com.example.gamerest.service;
 
+import com.example.gamerest.dto.PosicionResponse;
 import com.example.gamerest.dto.TorneoRequest;
 import com.example.gamerest.dto.TorneoResponse;
 import com.example.gamerest.entity.Torneo;
@@ -17,8 +18,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
 
@@ -30,22 +34,26 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 public class TorneoService {
 
     private static final int MIN_INSCRITOS = 16;
+    private static final int PUNTOS_POR_VICTORIA = 3;
 
     private final TorneoRepository torneoRepository;
     private final VideojuegoRepository videojuegoRepository;
     private final JugadorRepository jugadorRepository;
     private final MongoTemplate mongoTemplate;
+    private final ClasificacionCache clasificacionCache;
 
     public TorneoService(
             TorneoRepository torneoRepository,
             VideojuegoRepository videojuegoRepository,
             JugadorRepository jugadorRepository,
-            MongoTemplate mongoTemplate
+            MongoTemplate mongoTemplate,
+            ClasificacionCache clasificacionCache
     ) {
         this.torneoRepository = torneoRepository;
         this.videojuegoRepository = videojuegoRepository;
         this.jugadorRepository = jugadorRepository;
         this.mongoTemplate = mongoTemplate;
+        this.clasificacionCache = clasificacionCache;
     }
 
     // ---------- CRUD ----------
@@ -143,6 +151,8 @@ public class TorneoService {
                     "Solo se puede eliminar un torneo en inscripciones"
             );
         }
+
+        clasificacionCache.invalidar(id);
     }
 
     // ---------- Inscripciones ----------
@@ -183,6 +193,7 @@ public class TorneoService {
             );
         }
 
+        clasificacionCache.invalidar(id);
         return convertirRespuesta(obtenerTorneo(id));
     }
 
@@ -207,6 +218,7 @@ public class TorneoService {
             );
         }
 
+        clasificacionCache.invalidar(id);
         return convertirRespuesta(obtenerTorneo(id));
     }
 
@@ -376,6 +388,7 @@ public class TorneoService {
             );
         }
 
+        clasificacionCache.invalidar(id);
         return convertirRespuesta(obtenerTorneo(id));
     }
 
@@ -431,6 +444,7 @@ public class TorneoService {
             );
         }
 
+        clasificacionCache.invalidar(id);
         return convertirRespuesta(obtenerTorneo(id));
     }
 
@@ -513,6 +527,76 @@ public class TorneoService {
         }
 
         return convertirRespuesta(obtenerTorneo(id));
+    }
+
+    // ---------- Clasificación (D-06, RF-48) ----------
+
+    // Tabla de posiciones calculada desde los enfrentamientos con ganador.
+    // Incluye a todos los inscritos. Orden: puntos, victorias y menos
+    // derrotas; los empates comparten posición (1, 2, 2, 4).
+    public List<PosicionResponse> clasificacion(String id) {
+
+        var enCache = clasificacionCache.leer(id);
+        if (enCache.isPresent()) {
+            return enCache.get();
+        }
+
+        List<PosicionResponse> tabla = calcularClasificacion(obtenerTorneo(id));
+        clasificacionCache.guardar(id, tabla);
+        return tabla;
+    }
+
+    private List<PosicionResponse> calcularClasificacion(Torneo torneo) {
+
+        Map<String, int[]> filas = new LinkedHashMap<>(); // {jugados, ganados}
+        torneo.getInscritos().forEach(p -> filas.put(p, new int[2]));
+
+        for (Torneo.Fase fase : fasesDe(torneo)) {
+            for (Torneo.Enfrentamiento e : fase.getEnfrentamientos()) {
+                if (e.getGanadorId() == null) {
+                    continue;
+                }
+                for (String p : new String[]{
+                        e.getParticipanteAId(), e.getParticipanteBId()}) {
+                    int[] fila = filas.get(p);
+                    if (fila != null) {
+                        fila[0]++;
+                        if (p.equals(e.getGanadorId())) {
+                            fila[1]++;
+                        }
+                    }
+                }
+            }
+        }
+
+        List<PosicionResponse> ordenadas = filas.entrySet().stream()
+                .map(en -> new PosicionResponse(
+                        0, en.getKey(), en.getValue()[0], en.getValue()[1],
+                        en.getValue()[0] - en.getValue()[1],
+                        en.getValue()[1] * PUNTOS_POR_VICTORIA))
+                .sorted(Comparator
+                        .comparingInt(PosicionResponse::puntos).reversed()
+                        .thenComparing(Comparator
+                                .comparingInt(PosicionResponse::perdidos))
+                        .thenComparing(PosicionResponse::participanteId))
+                .toList();
+
+        List<PosicionResponse> resultado = new ArrayList<>();
+        for (int i = 0; i < ordenadas.size(); i++) {
+            PosicionResponse f = ordenadas.get(i);
+            int posicion = i + 1;
+            if (i > 0) {
+                PosicionResponse previa = ordenadas.get(i - 1);
+                if (previa.puntos() == f.puntos()
+                        && previa.perdidos() == f.perdidos()) {
+                    posicion = resultado.get(i - 1).posicion();
+                }
+            }
+            resultado.add(new PosicionResponse(
+                    posicion, f.participanteId(), f.jugados(), f.ganados(),
+                    f.perdidos(), f.puntos()));
+        }
+        return resultado;
     }
 
     // ---------- Auxiliares ----------

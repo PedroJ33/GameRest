@@ -32,8 +32,9 @@ class TorneoServiceTest {
     private final VideojuegoRepository videojuegoRepository = mock(VideojuegoRepository.class);
     private final JugadorRepository jugadorRepository = mock(JugadorRepository.class);
     private final MongoTemplate mongoTemplate = mock(MongoTemplate.class);
+    private final ClasificacionCache cache = mock(ClasificacionCache.class);
     private final TorneoService service = new TorneoService(
-            torneoRepository, videojuegoRepository, jugadorRepository, mongoTemplate);
+            torneoRepository, videojuegoRepository, jugadorRepository, mongoTemplate, cache);
 
     private TorneoRequest request() {
         TorneoRequest r = new TorneoRequest();
@@ -367,5 +368,37 @@ class TorneoServiceTest {
                 () -> service.registrarGanadorEnfrentamiento("x", 9, 1, "a")).getStatusCode().value());
         assertEquals(404, assertThrows(ResponseStatusException.class,
                 () -> service.registrarGanadorEnfrentamiento("x", 1, 9, "a")).getStatusCode().value());
+    }
+
+    @Test
+    void clasificacionOrdenaPorPuntosYComparteEmpates() {
+        Torneo t = torneo(Torneo.Estado.EN_CURSO, List.of("a", "b", "c", "d"));
+        Torneo.Fase f = new Torneo.Fase("R1", 1, new ArrayList<>(List.of(
+                new Torneo.Enfrentamiento(1, "a", "b", "a"),
+                new Torneo.Enfrentamiento(2, "c", "d", "c"),
+                new Torneo.Enfrentamiento(3, "a", "c", null))));
+        t.setFases(new ArrayList<>(List.of(f)));
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(t));
+
+        when(cache.leer("x")).thenReturn(Optional.empty());
+
+        var tabla = service.clasificacion("x");
+
+        assertEquals(List.of("a", "c", "b", "d"),
+                tabla.stream().map(p -> p.participanteId()).toList());
+        assertEquals(List.of(1, 1, 3, 3),
+                tabla.stream().map(p -> p.posicion()).toList());
+        assertEquals(3, tabla.get(0).puntos());
+        assertEquals(1, tabla.get(0).jugados());
+        assertEquals(1, tabla.get(2).perdidos());
+    }
+
+    @Test
+    void clasificacionUsaRedisSiHayCopia() {
+        var copia = List.of(new com.example.gamerest.dto.PosicionResponse(1, "a", 0, 0, 0, 0));
+        when(cache.leer("x")).thenReturn(Optional.of(copia));
+
+        assertEquals(copia, service.clasificacion("x"));
+        verify(torneoRepository, never()).findById("x");
     }
 }
