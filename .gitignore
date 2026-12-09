@@ -38,3 +38,5 @@ out/
 
 ### Carpetas ###
 src/docs_d/
+### Variables locales (credenciales) ###
+.env
