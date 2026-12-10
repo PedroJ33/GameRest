@@ -96,6 +96,31 @@ public class TemporadaService {
                 .toList();
     }
 
+    // Cerrar una temporada
+    public TemporadaResponse cerrarTemporada(String id) {
+
+        Temporada temporada = temporadaRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No se encontró la temporada con ID: " + id
+                ));
+
+        if (temporada.getEstado() != Temporada.EstadoTemporada.ACTIVA) {
+            throw new IllegalArgumentException(
+                    "La temporada no se encuentra activa"
+            );
+        }
+
+        temporada.setEstado(Temporada.EstadoTemporada.FINALIZADA);
+
+        Temporada temporadaActualizada =
+                temporadaRepository.save(temporada);
+
+        return convertirResponse(temporadaActualizada);
+    }
+
+
+
+
     // Convertir entidad a respuesta
     private TemporadaResponse convertirResponse(Temporada temporada) {
 

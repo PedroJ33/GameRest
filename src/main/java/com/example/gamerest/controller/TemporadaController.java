@@ -51,4 +51,11 @@ public class TemporadaController {
     ) {
         return temporadaService.listarPorEstado(estado);
     }
+
+    // Cerrar una temporada
+    @PutMapping("/{id}/cerrar")
+    public TemporadaResponse cerrarTemporada(@PathVariable String id) {
+        return temporadaService.cerrarTemporada(id);
+    }
+
 }
