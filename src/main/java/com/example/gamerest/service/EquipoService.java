@@ -1,0 +1,349 @@
+
+package com.example.gamerest.service;
+
+import com.example.gamerest.dto.EquipoRequest;
+import com.example.gamerest.dto.EquipoResponse;
+import com.example.gamerest.entity.Equipo;
+import com.example.gamerest.repository.EquipoRepository;
+import com.example.gamerest.repository.JugadorRepository;
+import com.example.gamerest.dto.MiembroEquipoRequest;
+import com.example.gamerest.dto.CambiarCapitanRequest;
+
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+public class EquipoService {
+
+    private final EquipoRepository equipoRepository;
+    private final JugadorRepository jugadorRepository;
+
+    public EquipoService(
+            EquipoRepository equipoRepository,
+            JugadorRepository jugadorRepository
+    ) {
+        this.equipoRepository = equipoRepository;
+        this.jugadorRepository = jugadorRepository;
+    }
+
+    // Crear equipo
+    public EquipoResponse crearEquipo(EquipoRequest request) {
+
+        // Validar nombre único
+        if (equipoRepository.existsByNombreIgnoreCase(request.nombre())) {
+            throw new IllegalArgumentException(
+                    "Ya existe un equipo con ese nombre"
+            );
+        }
+
+        // Validar tag único
+        if (equipoRepository.existsByTagIgnoreCase(request.tag())) {
+            throw new IllegalArgumentException(
+                    "Ya existe un equipo con ese tag"
+            );
+        }
+
+        // Verificar que el jugador exista
+        if (!jugadorRepository.existsById(request.capitanId())) {
+            throw new IllegalArgumentException(
+                    "No existe el jugador que desea crear el equipo"
+            );
+        }
+
+        // Verificar que no pertenezca a otro equipo activo
+        List<Equipo> equiposJugador =
+                equipoRepository.findByMiembrosJugadorId(request.capitanId());
+
+        for (Equipo equipoExistente : equiposJugador) {
+
+            boolean esMiembroActivo = equipoExistente.getMiembros()
+                    .stream()
+                    .anyMatch(miembro ->
+                            miembro.getJugadorId().equals(request.capitanId())
+                                    && miembro.getFechaSalida() == null
+                    );
+
+            if (esMiembroActivo) {
+                throw new IllegalArgumentException(
+                        "El jugador ya pertenece a otro equipo"
+                );
+            }
+        }
+
+        // Crear equipo
+        LocalDateTime ahora = LocalDateTime.now();
+
+        Equipo equipo = new Equipo();
+
+        equipo.setNombre(request.nombre());
+        equipo.setTag(request.tag());
+        equipo.setPais(request.pais());
+        equipo.setCapitanId(request.capitanId());
+        equipo.setFechaCreacion(ahora);
+
+        // Registrar al creador como primer miembro y capitán
+        Equipo.Miembro capitan = new Equipo.Miembro(
+                request.capitanId(),
+                "CAPITAN",
+                ahora,
+                null
+        );
+
+        equipo.setMiembros(new ArrayList<>(List.of(capitan)));
+
+        // Inicializar estadísticas
+        equipo.setEstadisticas(new Equipo.Estadisticas(
+                0, 0, 0, 0
+        ));
+
+        Equipo guardado = equipoRepository.save(equipo);
+
+        return convertirResponse(guardado);
+    }
+
+    // Consultar todos los equipos
+    public List<EquipoResponse> listarEquipos() {
+        return equipoRepository.findAll()
+                .stream()
+                .map(this::convertirResponse)
+                .toList();
+    }
+
+    // Buscar equipo por ID
+    public EquipoResponse buscarPorId(String id) {
+
+        Equipo equipo = equipoRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No se encontró el equipo con ID: " + id
+                ));
+
+        return convertirResponse(equipo);
+    }
+
+    // Buscar equipos por país
+    public List<EquipoResponse> listarPorPais(String pais) {
+        return equipoRepository.findByPaisIgnoreCase(pais)
+                .stream()
+                .map(this::convertirResponse)
+                .toList();
+    }
+
+    // Agregar integrante a un equipo
+    public EquipoResponse agregarMiembro(
+            String equipoId,
+            MiembroEquipoRequest request
+    ) {
+
+        // Verificar que el equipo exista
+        Equipo equipo = equipoRepository.findById(equipoId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No se encontró el equipo"
+                ));
+
+        // Verificar que el jugador exista
+        if (!jugadorRepository.existsById(request.jugadorId())) {
+            throw new IllegalArgumentException(
+                    "No existe el jugador que desea agregar"
+            );
+        }
+
+        // Verificar que no esté ya en este equipo
+        boolean yaEsMiembro = equipo.getMiembros().stream()
+                .anyMatch(miembro ->
+                        miembro.getJugadorId().equals(request.jugadorId())
+                                && miembro.getFechaSalida() == null
+                );
+
+        if (yaEsMiembro) {
+            throw new IllegalArgumentException(
+                    "El jugador ya pertenece a este equipo"
+            );
+        }
+
+        // Verificar que no pertenezca a otro equipo activo
+        List<Equipo> equiposJugador =
+                equipoRepository.findByMiembrosJugadorId(
+                        request.jugadorId()
+                );
+
+        for (Equipo equipoExistente : equiposJugador) {
+
+            if (equipoExistente.getId().equals(equipoId)) {
+                continue;
+            }
+
+            boolean miembroActivo = equipoExistente.getMiembros()
+                    .stream()
+                    .anyMatch(miembro ->
+                            miembro.getJugadorId().equals(request.jugadorId())
+                                    && miembro.getFechaSalida() == null
+                    );
+
+            if (miembroActivo) {
+                throw new IllegalArgumentException(
+                        "El jugador ya pertenece a otro equipo"
+                );
+            }
+        }
+
+        // Registrar el nuevo integrante
+        Equipo.Miembro nuevoMiembro = new Equipo.Miembro(
+                request.jugadorId(),
+                request.rol(),
+                java.time.LocalDateTime.now(),
+                null
+        );
+
+        equipo.getMiembros().add(nuevoMiembro);
+
+        Equipo actualizado = equipoRepository.save(equipo);
+
+        return convertirResponse(actualizado);
+    }
+
+    // Retirar integrante de un equipo
+    public EquipoResponse retirarMiembro(
+            String equipoId,
+            String jugadorId
+    ) {
+
+        Equipo equipo = equipoRepository.findById(equipoId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No se encontró el equipo"
+                ));
+
+        Equipo.Miembro miembro = equipo.getMiembros().stream()
+                .filter(m ->
+                        m.getJugadorId().equals(jugadorId)
+                                && m.getFechaSalida() == null
+                )
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "El jugador no es un integrante activo del equipo"
+                ));
+
+        // No permitir retirar al capitán actual
+        if (jugadorId.equals(equipo.getCapitanId())) {
+            throw new IllegalArgumentException(
+                    "No se puede retirar al capitán sin transferir primero la capitanía"
+            );
+        }
+
+
+
+
+        // Registrar fecha de salida sin eliminar el historial
+        miembro.setFechaSalida(java.time.LocalDateTime.now());
+
+        Equipo actualizado = equipoRepository.save(equipo);
+
+        return convertirResponse(actualizado);
+    }
+
+    // Transferir la capitanía del equipo
+    public EquipoResponse cambiarCapitan(
+            String equipoId,
+            CambiarCapitanRequest request
+    ) {
+
+        Equipo equipo = equipoRepository.findById(equipoId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No se encontró el equipo"
+                ));
+
+        String nuevoCapitanId = request.nuevoCapitanId();
+
+        // Verificar que el nuevo capitán sea diferente al actual
+        if (nuevoCapitanId.equals(equipo.getCapitanId())) {
+            throw new IllegalArgumentException(
+                    "El jugador ya es el capitán del equipo"
+            );
+        }
+
+        // Verificar que el nuevo capitán sea integrante activo
+        Equipo.Miembro nuevoCapitan = equipo.getMiembros().stream()
+                .filter(miembro ->
+                        miembro.getJugadorId().equals(nuevoCapitanId)
+                                && miembro.getFechaSalida() == null
+                )
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "El nuevo capitán debe ser un integrante activo del equipo"
+                ));
+
+        // Cambiar el rol del capitán anterior
+        equipo.getMiembros().stream()
+                .filter(miembro ->
+                        miembro.getJugadorId().equals(equipo.getCapitanId())
+                                && miembro.getFechaSalida() == null
+                )
+                .findFirst()
+                .ifPresent(miembro -> miembro.setRol("JUGADOR"));
+
+        // Asignar el nuevo capitán
+        nuevoCapitan.setRol("CAPITAN");
+        equipo.setCapitanId(nuevoCapitanId);
+
+        Equipo actualizado = equipoRepository.save(equipo);
+
+        return convertirResponse(actualizado);
+    }
+    // Consultar miembros activos del equipo
+    public List<Equipo.Miembro> listarMiembrosActivos(String equipoId) {
+        Equipo equipo = equipoRepository.findById(equipoId)
+                .orElseThrow(() -> new RuntimeException("Equipo no encontrado"));
+
+        if (equipo.getMiembros() == null) {
+            return List.of();
+        }
+
+        return equipo.getMiembros().stream()
+                .filter(miembro -> miembro.getFechaSalida() == null)
+                .toList();
+    }
+
+    // Consultar historial de miembros del equipo
+    public List<Equipo.Miembro> listarHistorialMiembros(String equipoId) {
+        Equipo equipo = equipoRepository.findById(equipoId)
+                .orElseThrow(() -> new RuntimeException("Equipo no encontrado"));
+
+        if (equipo.getMiembros() == null) {
+            return List.of();
+        }
+
+        return equipo.getMiembros();
+    }
+    // Consultar estadísticas del equipo
+    public Equipo.Estadisticas consultarEstadisticas(String equipoId) {
+        Equipo equipo = equipoRepository.findById(equipoId)
+                .orElseThrow(() -> new RuntimeException("Equipo no encontrado"));
+
+        if (equipo.getEstadisticas() == null) {
+            return new Equipo.Estadisticas();
+        }
+
+        return equipo.getEstadisticas();
+    }
+
+
+
+
+
+    // Convertir entidad a DTO
+    private EquipoResponse convertirResponse(Equipo equipo) {
+
+        return new EquipoResponse(
+                equipo.getId(),
+                equipo.getNombre(),
+                equipo.getTag(),
+                equipo.getPais(),
+                equipo.getCapitanId(),
+                equipo.getFechaCreacion(),
+                equipo.getMiembros(),
+                equipo.getEstadisticas()
+        );
+    }
+}
