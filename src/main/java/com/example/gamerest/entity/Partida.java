@@ -4,6 +4,7 @@ package com.example.gamerest.entity;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
+import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -16,14 +17,18 @@ public class Partida {
     @Id
     private String id;
 
+    @Field(value = "videojuego_id", targetType = FieldType.OBJECT_ID)
     private String videojuegoId;
 
+    @Field(value = "temporada_id", targetType = FieldType.OBJECT_ID)
     private String temporadaId;
 
+    @Field(value = "torneo_id", targetType = FieldType.OBJECT_ID)
     private String torneoId;
 
     private LocalDateTime fecha;
 
+    @Field("duracion_min")
     private Integer duracionMinutos;
 
     private String modo;
@@ -44,12 +49,15 @@ public class Partida {
 
     public static class Participante {
 
+        @Field(value = "jugador_id", targetType = FieldType.OBJECT_ID)
         private String jugadorId;
 
+        @Field(value = "equipo_id", targetType = FieldType.OBJECT_ID)
         private String equipoId;
 
         private String personaje;
 
+        @Field("resultado")
         private String resultadoIndividual;
 
         private Map<String, Object> metricas;

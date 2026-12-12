@@ -8,6 +8,10 @@ import com.example.gamerest.repository.EquipoRepository;
 import com.example.gamerest.repository.JugadorRepository;
 import com.example.gamerest.dto.MiembroEquipoRequest;
 import com.example.gamerest.dto.CambiarCapitanRequest;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.FORBIDDEN;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 import org.springframework.stereotype.Service;
 
@@ -30,18 +34,28 @@ public class EquipoService {
     }
 
     // Crear equipo
-    public EquipoResponse crearEquipo(EquipoRequest request) {
+    public EquipoResponse crearEquipo(
+            EquipoRequest request,
+            String jugadorAutenticadoId
+    ) {
+
+        // El creador queda como capitán (RF-16): debe ser quien inició sesión
+        if (!request.capitanId().equals(jugadorAutenticadoId)) {
+            throw new ResponseStatusException(FORBIDDEN,
+                    "El capitán del equipo debe ser el jugador autenticado"
+            );
+        }
 
         // Validar nombre único
         if (equipoRepository.existsByNombreIgnoreCase(request.nombre())) {
-            throw new IllegalArgumentException(
+            throw new ResponseStatusException(CONFLICT,
                     "Ya existe un equipo con ese nombre"
             );
         }
 
         // Validar tag único
         if (equipoRepository.existsByTagIgnoreCase(request.tag())) {
-            throw new IllegalArgumentException(
+            throw new ResponseStatusException(CONFLICT,
                     "Ya existe un equipo con ese tag"
             );
         }
@@ -116,7 +130,7 @@ public class EquipoService {
     public EquipoResponse buscarPorId(String id) {
 
         Equipo equipo = equipoRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND,
                         "No se encontró el equipo con ID: " + id
                 ));
 
@@ -134,14 +148,17 @@ public class EquipoService {
     // Agregar integrante a un equipo
     public EquipoResponse agregarMiembro(
             String equipoId,
-            MiembroEquipoRequest request
+            MiembroEquipoRequest request,
+            String jugadorAutenticadoId
     ) {
 
         // Verificar que el equipo exista
         Equipo equipo = equipoRepository.findById(equipoId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND,
                         "No se encontró el equipo"
                 ));
+
+        validarCapitan(equipo, jugadorAutenticadoId);
 
         // Verificar que el jugador exista
         if (!jugadorRepository.existsById(request.jugadorId())) {
@@ -207,13 +224,16 @@ public class EquipoService {
     // Retirar integrante de un equipo
     public EquipoResponse retirarMiembro(
             String equipoId,
-            String jugadorId
+            String jugadorId,
+            String jugadorAutenticadoId
     ) {
 
         Equipo equipo = equipoRepository.findById(equipoId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND,
                         "No se encontró el equipo"
                 ));
+
+        validarCapitan(equipo, jugadorAutenticadoId);
 
         Equipo.Miembro miembro = equipo.getMiembros().stream()
                 .filter(m ->
@@ -246,13 +266,16 @@ public class EquipoService {
     // Transferir la capitanía del equipo
     public EquipoResponse cambiarCapitan(
             String equipoId,
-            CambiarCapitanRequest request
+            CambiarCapitanRequest request,
+            String jugadorAutenticadoId
     ) {
 
         Equipo equipo = equipoRepository.findById(equipoId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND,
                         "No se encontró el equipo"
                 ));
+
+        validarCapitan(equipo, jugadorAutenticadoId);
 
         String nuevoCapitanId = request.nuevoCapitanId();
 
@@ -294,7 +317,7 @@ public class EquipoService {
     // Consultar miembros activos del equipo
     public List<Equipo.Miembro> listarMiembrosActivos(String equipoId) {
         Equipo equipo = equipoRepository.findById(equipoId)
-                .orElseThrow(() -> new RuntimeException("Equipo no encontrado"));
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Equipo no encontrado"));
 
         if (equipo.getMiembros() == null) {
             return List.of();
@@ -308,7 +331,7 @@ public class EquipoService {
     // Consultar historial de miembros del equipo
     public List<Equipo.Miembro> listarHistorialMiembros(String equipoId) {
         Equipo equipo = equipoRepository.findById(equipoId)
-                .orElseThrow(() -> new RuntimeException("Equipo no encontrado"));
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Equipo no encontrado"));
 
         if (equipo.getMiembros() == null) {
             return List.of();
@@ -319,7 +342,7 @@ public class EquipoService {
     // Consultar estadísticas del equipo
     public Equipo.Estadisticas consultarEstadisticas(String equipoId) {
         Equipo equipo = equipoRepository.findById(equipoId)
-                .orElseThrow(() -> new RuntimeException("Equipo no encontrado"));
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Equipo no encontrado"));
 
         if (equipo.getEstadisticas() == null) {
             return new Equipo.Estadisticas();
@@ -333,6 +356,15 @@ public class EquipoService {
 
 
     // Convertir entidad a DTO
+    // RF-17 y RF-18: solo el capitán administra los miembros y la capitanía
+    private void validarCapitan(Equipo equipo, String jugadorAutenticadoId) {
+        if (!equipo.getCapitanId().equals(jugadorAutenticadoId)) {
+            throw new ResponseStatusException(FORBIDDEN,
+                    "Solo el capitán puede administrar el equipo"
+            );
+        }
+    }
+
     private EquipoResponse convertirResponse(Equipo equipo) {
 
         return new EquipoResponse(

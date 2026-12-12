@@ -8,6 +8,7 @@ import lombok.Setter;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
+import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -51,6 +52,8 @@ public class Jugador {
 
     private List<LogroJugador> logros = new ArrayList<>();
 
+    // Referencias a jugadores._id
+    @Field(targetType = FieldType.OBJECT_ID)
     private List<String> siguiendo = new ArrayList<>();
 
     // Estadísticas globales del jugador
@@ -60,16 +63,19 @@ public class Jugador {
     @AllArgsConstructor
     public static class Estadisticas {
 
+        @Field("partidas_jugadas")
         private Integer partidasJugadas = 0;
 
         private Integer victorias = 0;
 
         private Integer derrotas = 0;
 
+        @Field("horas_jugadas")
         private Double horasJugadas = 0.0;
 
         private Integer nivel = 1;
 
+        @Field("puntaje_habilidad")
         private Double puntajeHabilidad = 0.0;
     }
 
@@ -80,8 +86,11 @@ public class Jugador {
     @AllArgsConstructor
     public static class LogroJugador {
 
+        // Referencia a logros._id, guardada como ObjectId igual que el _id
+        @Field(value = "logro_id", targetType = FieldType.OBJECT_ID)
         private String logroId;
 
+        @Field("fecha_obtencion")
         private LocalDateTime fechaObtencion;
     }
 }

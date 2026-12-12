@@ -6,6 +6,8 @@ import com.example.gamerest.entity.Temporada;
 import com.example.gamerest.repository.EstadisticaTemporadaRepository;
 import com.example.gamerest.repository.TemporadaRepository;
 import com.example.gamerest.dto.EstadisticaTemporadaResponse;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 import org.springframework.stereotype.Service;
 
@@ -38,7 +40,7 @@ public class EstadisticaTemporadaService {
     ) {
 
         Temporada temporada = temporadaRepository.findById(temporadaId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND,
                         "No se encontró la temporada"
                 ));
 

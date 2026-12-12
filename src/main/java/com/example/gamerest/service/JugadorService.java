@@ -9,6 +9,10 @@ import com.example.gamerest.service.JwtService;
 import com.example.gamerest.dto.LoginResponse;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -34,12 +38,12 @@ public class JugadorService {
 
         // Validar alias duplicado
         if (jugadorRepository.existsByAliasIgnoreCase(request.getAlias())) {
-            throw new RuntimeException("El alias ya está registrado");
+            throw new ResponseStatusException(CONFLICT, "El alias ya está registrado");
         }
 
         // Validar correo duplicado
         if (jugadorRepository.existsByCorreoIgnoreCase(request.getCorreo())) {
-            throw new RuntimeException("El correo ya está registrado");
+            throw new ResponseStatusException(CONFLICT, "El correo ya está registrado");
         }
 
         // Crear jugador
@@ -106,7 +110,7 @@ public class JugadorService {
 
         Jugador jugador = jugadorRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Jugador no encontrado"));
+                        new ResponseStatusException(NOT_FOUND, "Jugador no encontrado"));
 
         return convertirAResponse(jugador);
     }
@@ -177,18 +181,18 @@ public class JugadorService {
 
         Jugador jugador = jugadorRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Jugador no encontrado"));
+                        new ResponseStatusException(NOT_FOUND, "Jugador no encontrado"));
 
         // Validar alias si fue cambiado
         if (!jugador.getAlias().equalsIgnoreCase(request.getAlias())
                 && jugadorRepository.existsByAliasIgnoreCase(request.getAlias())) {
-            throw new RuntimeException("El alias ya está registrado");
+            throw new ResponseStatusException(CONFLICT, "El alias ya está registrado");
         }
 
         // Validar correo si fue cambiado
         if (!jugador.getCorreo().equalsIgnoreCase(request.getCorreo())
                 && jugadorRepository.existsByCorreoIgnoreCase(request.getCorreo())) {
-            throw new RuntimeException("El correo ya está registrado");
+            throw new ResponseStatusException(CONFLICT, "El correo ya está registrado");
         }
 
         // Actualizar contraseña solamente si se proporciona
@@ -223,13 +227,13 @@ public class JugadorService {
         Jugador jugador = jugadorRepository
                 .findByCorreoIgnoreCase(request.getCorreo())
                 .orElseThrow(() ->
-                        new RuntimeException("Credenciales incorrectas"));
+                        new ResponseStatusException(UNAUTHORIZED, "Credenciales incorrectas"));
 
         if (!passwordEncoder.matches(
                 request.getPassword(),
                 jugador.getPasswordHash())) {
 
-            throw new RuntimeException("Credenciales incorrectas");
+            throw new ResponseStatusException(UNAUTHORIZED, "Credenciales incorrectas");
         }
 
         // Generar token JWT
@@ -257,7 +261,7 @@ public class JugadorService {
 
         Jugador jugador = jugadorRepository.findById(jugadorId)
                 .orElseThrow(() ->
-                        new RuntimeException("Jugador no encontrado"));
+                        new ResponseStatusException(NOT_FOUND, "Jugador no encontrado"));
 
         Jugador.Estadisticas estadisticas =
                 jugador.getEstadisticas();
