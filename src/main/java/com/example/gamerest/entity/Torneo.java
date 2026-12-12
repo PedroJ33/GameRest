@@ -85,6 +85,17 @@ public class Torneo {
 
         @Field("ganador_id")
         private String ganadorId;
+
+        // Referencia a partidas._id; de ahí sale el ganador (D-05)
+        @Field("partida_id")
+        private String partidaId;
+
+        public Enfrentamiento(
+                Integer numero, String participanteAId,
+                String participanteBId, String ganadorId
+        ) {
+            this(numero, participanteAId, participanteBId, ganadorId, null);
+        }
     }
 
     public enum Estado {

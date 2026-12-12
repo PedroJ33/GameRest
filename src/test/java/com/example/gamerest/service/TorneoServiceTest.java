@@ -8,6 +8,7 @@ import com.example.gamerest.repository.JugadorRepository;
 import com.example.gamerest.repository.TorneoRepository;
 import com.example.gamerest.repository.VideojuegoRepository;
 import com.mongodb.client.result.UpdateResult;
+import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.web.server.ResponseStatusException;
@@ -115,7 +116,7 @@ class TorneoServiceTest {
     }
 
     @Test
-    void iniciarRechazaConMenosDeDieciseisInscritos() {
+    void iniciarRechazaConMenosDeDieciseisJugadores() {
         when(torneoRepository.findById("x"))
                 .thenReturn(Optional.of(torneo(Torneo.Estado.INSCRIPCIONES, participantes(15))));
 
@@ -400,5 +401,218 @@ class TorneoServiceTest {
 
         assertEquals(copia, service.clasificacion("x"));
         verify(torneoRepository, never()).findById("x");
+    }
+
+    @Test
+    void iniciarAceptaOchoEquiposPeroNoSieteNiOchoJugadores() {
+        Torneo equipos = torneo(Torneo.Estado.INSCRIPCIONES, participantes(7));
+        equipos.setTipo(Torneo.Tipo.EQUIPOS);
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(equipos));
+        assertThrows(ResponseStatusException.class, () -> service.iniciar("x"));
+
+        Torneo ocho = torneo(Torneo.Estado.INSCRIPCIONES, participantes(8));
+        ocho.setTipo(Torneo.Tipo.EQUIPOS);
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(ocho));
+        when(mongoTemplate.updateFirst(any(), any(), eq(Torneo.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+        service.iniciar("x");
+
+        Torneo jugadores = torneo(Torneo.Estado.INSCRIPCIONES, participantes(8));
+        jugadores.setTipo(Torneo.Tipo.INDIVIDUAL);
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(jugadores));
+        assertThrows(ResponseStatusException.class, () -> service.iniciar("x"));
+    }
+
+    private Torneo eliminacionConFinal(String ganadorFinal) {
+        Torneo t = enCurso(Torneo.Formato.ELIMINACION_DIRECTA, List.of(
+                new Torneo.Fase("Final", 1, List.of(
+                        new Torneo.Enfrentamiento(1, "j1", "j2", ganadorFinal)))));
+        t.setInscritos(new ArrayList<>(List.of("j1", "j2")));
+        return t;
+    }
+
+    @Test
+    void finalizarEliminacionRechazaSiLaFinalNoSeHaJugado() {
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(eliminacionConFinal(null)));
+
+        assertThrows(ResponseStatusException.class, () -> service.finalizar("x", "j1"));
+        verify(mongoTemplate, never()).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    @Test
+    void finalizarEliminacionRechazaCampeonDistintoAlDeLaFinal() {
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(eliminacionConFinal("j1")));
+
+        assertThrows(ResponseStatusException.class, () -> service.finalizar("x", "j2"));
+        verify(mongoTemplate, never()).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    @Test
+    void finalizarEliminacionAceptaAlGanadorDeLaFinal() {
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(eliminacionConFinal("j1")));
+        when(mongoTemplate.updateFirst(any(), any(), eq(Torneo.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+
+        service.finalizar("x", "j1");
+        verify(mongoTemplate).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    @Test
+    void finalizarLigaExigeQueElCampeonEncabeceLaClasificacion() {
+        Torneo t = enCurso(Torneo.Formato.LIGA, List.of(
+                new Torneo.Fase("J1", 1, List.of(
+                        new Torneo.Enfrentamiento(1, "j1", "j2", "j1")))));
+        t.setInscritos(new ArrayList<>(List.of("j1", "j2")));
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(t));
+
+        assertThrows(ResponseStatusException.class, () -> service.finalizar("x", "j2"));
+        verify(mongoTemplate, never()).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    @Test
+    void iniciarEliminacionRechazaCantidadQueNoEsPotenciaDeDos() {
+        Torneo t = torneo(Torneo.Estado.INSCRIPCIONES, participantes(20));
+        t.setFormato(Torneo.Formato.ELIMINACION_DIRECTA);
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(t));
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> service.iniciar("x"));
+        assertEquals(409, e.getStatusCode().value());
+        verify(mongoTemplate, never()).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    @Test
+    void iniciarLigaAceptaCantidadQueNoEsPotenciaDeDos() {
+        Torneo t = torneo(Torneo.Estado.INSCRIPCIONES, participantes(20));
+        t.setFormato(Torneo.Formato.LIGA);
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(t));
+        when(mongoTemplate.updateFirst(any(), any(), eq(Torneo.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+
+        service.iniciar("x");
+        verify(mongoTemplate).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    @Test
+    void eliminacionRechazaPrimeraRondaQueNoIncluyeATodosLosInscritos() {
+        when(torneoRepository.findById("x")).thenReturn(
+                Optional.of(enCurso(Torneo.Formato.ELIMINACION_DIRECTA, List.of())));
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> service.agregarFase("x", fase("a", "b")));
+        assertEquals(400, e.getStatusCode().value());
+        verify(mongoTemplate, never()).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    // ---- D-05: asociar partidas ----
+
+    private Torneo torneoConPartida() {
+        Torneo t = enCurso(Torneo.Formato.LIGA,
+                List.of(faseGuardada(1, new String[][]{{"a", "b"}})));
+        t.setTipo(Torneo.Tipo.INDIVIDUAL);
+        t.setVideojuegoId("v1");
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(t));
+        return t;
+    }
+
+    private Document partida(String torneoId, String videojuegoId, String estado,
+                             String... jugadorYResultado) {
+        List<Document> ps = new ArrayList<>();
+        for (int i = 0; i < jugadorYResultado.length; i += 2) {
+            ps.add(new Document("jugador_id", jugadorYResultado[i])
+                    .append("resultado", jugadorYResultado[i + 1]));
+        }
+        Document d = new Document("torneo_id", torneoId)
+                .append("videojuego_id", videojuegoId)
+                .append("estado", estado)
+                .append("participantes", ps);
+        when(mongoTemplate.findById("p1", Document.class, "partidas")).thenReturn(d);
+        return d;
+    }
+
+    private int asociarYObtenerEstado() {
+        return assertThrows(ResponseStatusException.class,
+                () -> service.asociarPartida("x", 1, 1, "p1")).getStatusCode().value();
+    }
+
+    @Test
+    void asociarPartidaTomaElGanadorDeLaPartida() {
+        torneoConPartida();
+        partida("x", "v1", "finalizada", "a", "Derrota", "b", "Victoria");
+        when(mongoTemplate.updateFirst(any(), any(), eq(Torneo.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+
+        service.asociarPartida("x", 1, 1, "p1");
+
+        verify(mongoTemplate).updateFirst(any(), any(), eq(Torneo.class));
+        verify(cache).invalidar("x");
+    }
+
+    @Test
+    void asociarPartidaRechazaPartidaInexistente() {
+        torneoConPartida();
+        when(mongoTemplate.findById("p1", Document.class, "partidas")).thenReturn(null);
+
+        assertEquals(404, asociarYObtenerEstado());
+    }
+
+    @Test
+    void asociarPartidaRechazaOtroVideojuegoOTorneo() {
+        torneoConPartida();
+        partida("x", "otro", "finalizada", "a", "Victoria", "b", "Derrota");
+        assertEquals(400, asociarYObtenerEstado());
+
+        partida("otro", "v1", "finalizada", "a", "Victoria", "b", "Derrota");
+        assertEquals(400, asociarYObtenerEstado());
+        verify(mongoTemplate, never()).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    @Test
+    void asociarPartidaExigePartidaFinalizada() {
+        torneoConPartida();
+        partida("x", "v1", "en_curso", "a", "Victoria", "b", "Derrota");
+
+        assertEquals(409, asociarYObtenerEstado());
+    }
+
+    @Test
+    void asociarPartidaExigeLosParticipantesDelEnfrentamiento() {
+        torneoConPartida();
+        partida("x", "v1", "finalizada", "a", "Victoria", "c", "Derrota");
+        assertEquals(400, asociarYObtenerEstado());
+
+        partida("x", "v1", "finalizada", "a", "Victoria", "zz", "Derrota");
+        assertEquals(400, asociarYObtenerEstado());
+    }
+
+    @Test
+    void asociarPartidaExigeUnUnicoGanador() {
+        torneoConPartida();
+        partida("x", "v1", "finalizada", "a", "Empate", "b", "Empate");
+
+        assertEquals(409, asociarYObtenerEstado());
+    }
+
+    @Test
+    void asociarPartidaNoSePuedeRepetirNiSobreEnfrentamientoConGanador() {
+        Torneo t = torneoConPartida();
+        t.getFases().get(0).getEnfrentamientos().add(
+                new Torneo.Enfrentamiento(2, "c", "d", null, "p1"));
+        partida("x", "v1", "finalizada", "a", "Victoria", "b", "Derrota");
+        assertEquals(409, asociarYObtenerEstado());
+
+        t.getFases().get(0).getEnfrentamientos().get(0).setGanadorId("a");
+        t.getFases().get(0).getEnfrentamientos().get(1).setPartidaId(null);
+        assertEquals(409, asociarYObtenerEstado());
+    }
+
+    @Test
+    void asociarPartidaSoloEnTorneosIndividualesEnCurso() {
+        Torneo t = torneoConPartida();
+        t.setTipo(Torneo.Tipo.EQUIPOS);
+        assertEquals(400, asociarYObtenerEstado());
+
+        t.setEstado(Torneo.Estado.FINALIZADO);
+        assertEquals(409, asociarYObtenerEstado());
     }
 }

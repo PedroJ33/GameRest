@@ -3,6 +3,7 @@ package com.example.gamerest.controller;
 import com.example.gamerest.dto.FaseRequest;
 import com.example.gamerest.dto.GanadorRequest;
 import com.example.gamerest.dto.InscripcionRequest;
+import com.example.gamerest.dto.PartidaRequest;
 import com.example.gamerest.dto.PosicionResponse;
 import com.example.gamerest.dto.TorneoRequest;
 import com.example.gamerest.dto.TorneoResponse;
@@ -107,6 +108,21 @@ public class TorneoController {
         return ResponseEntity.ok(
                 torneoService.registrarGanadorEnfrentamiento(
                         id, orden, numero, request.getGanadorId()
+                )
+        );
+    }
+
+    // Asociar una partida finalizada a un enfrentamiento; el ganador sale de ella
+    @PostMapping("/{id}/fases/{orden}/enfrentamientos/{numero}/partida")
+    public ResponseEntity<TorneoResponse> asociarPartida(
+            @PathVariable String id,
+            @PathVariable Integer orden,
+            @PathVariable Integer numero,
+            @Valid @RequestBody PartidaRequest request
+    ) {
+        return ResponseEntity.ok(
+                torneoService.asociarPartida(
+                        id, orden, numero, request.getPartidaId()
                 )
         );
     }
