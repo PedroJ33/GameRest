@@ -8,6 +8,7 @@ import lombok.Setter;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
+import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -80,8 +81,11 @@ public class Jugador {
     @AllArgsConstructor
     public static class LogroJugador {
 
+        // Referencia a logros._id, guardada como ObjectId igual que el _id
+        @Field(value = "logro_id", targetType = FieldType.OBJECT_ID)
         private String logroId;
 
+        @Field("fecha_obtencion")
         private LocalDateTime fechaObtencion;
     }
 }
