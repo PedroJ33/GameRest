@@ -1,11 +1,17 @@
 package com.example.gamerest.service;
 
+import com.example.gamerest.dto.PosicionResponse;
 import com.example.gamerest.dto.TorneoRequest;
 import com.example.gamerest.dto.TorneoResponse;
+import com.example.gamerest.entity.Partida;
+import com.example.gamerest.entity.Temporada;
 import com.example.gamerest.entity.Torneo;
 import com.example.gamerest.entity.Videojuego;
 import com.example.gamerest.dto.FaseRequest;
+import com.example.gamerest.repository.EquipoRepository;
 import com.example.gamerest.repository.JugadorRepository;
+import com.example.gamerest.repository.PartidaRepository;
+import com.example.gamerest.repository.TemporadaRepository;
 import com.example.gamerest.repository.TorneoRepository;
 import com.example.gamerest.repository.VideojuegoRepository;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -17,8 +23,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
 
@@ -29,23 +38,37 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 @Service
 public class TorneoService {
 
-    private static final int MIN_INSCRITOS = 16;
+    private static final int MIN_INSCRITOS_INDIVIDUAL = 16;
+    private static final int MIN_INSCRITOS_EQUIPOS = 8;
+    private static final int PUNTOS_POR_VICTORIA = 3;
 
     private final TorneoRepository torneoRepository;
     private final VideojuegoRepository videojuegoRepository;
     private final JugadorRepository jugadorRepository;
+    private final EquipoRepository equipoRepository;
+    private final TemporadaRepository temporadaRepository;
+    private final PartidaRepository partidaRepository;
     private final MongoTemplate mongoTemplate;
+    private final ClasificacionCache clasificacionCache;
 
     public TorneoService(
             TorneoRepository torneoRepository,
             VideojuegoRepository videojuegoRepository,
             JugadorRepository jugadorRepository,
-            MongoTemplate mongoTemplate
+            EquipoRepository equipoRepository,
+            TemporadaRepository temporadaRepository,
+            PartidaRepository partidaRepository,
+            MongoTemplate mongoTemplate,
+            ClasificacionCache clasificacionCache
     ) {
         this.torneoRepository = torneoRepository;
         this.videojuegoRepository = videojuegoRepository;
         this.jugadorRepository = jugadorRepository;
+        this.equipoRepository = equipoRepository;
+        this.temporadaRepository = temporadaRepository;
+        this.partidaRepository = partidaRepository;
         this.mongoTemplate = mongoTemplate;
+        this.clasificacionCache = clasificacionCache;
     }
 
     // ---------- CRUD ----------
@@ -143,6 +166,8 @@ public class TorneoService {
                     "Solo se puede eliminar un torneo en inscripciones"
             );
         }
+
+        clasificacionCache.invalidar(id);
     }
 
     // ---------- Inscripciones ----------
@@ -157,12 +182,18 @@ public class TorneoService {
             );
         }
 
-        // En torneos individuales el participante es un jugador y debe existir.
-        // (Pendiente: validar equipos cuando exista la entidad Equipo.)
+        // El participante es un jugador (INDIVIDUAL) o un equipo (EQUIPOS) y
+        // debe existir; así un id de jugador no entra en un torneo de equipos.
         if (torneo.getTipo() == Torneo.Tipo.INDIVIDUAL
                 && !jugadorRepository.existsById(participanteId)) {
             throw new ResponseStatusException(
                     BAD_REQUEST, "El jugador no existe"
+            );
+        }
+        if (torneo.getTipo() == Torneo.Tipo.EQUIPOS
+                && !equipoRepository.existsById(participanteId)) {
+            throw new ResponseStatusException(
+                    BAD_REQUEST, "El equipo no existe"
             );
         }
 
@@ -183,6 +214,7 @@ public class TorneoService {
             );
         }
 
+        clasificacionCache.invalidar(id);
         return convertirRespuesta(obtenerTorneo(id));
     }
 
@@ -207,6 +239,7 @@ public class TorneoService {
             );
         }
 
+        clasificacionCache.invalidar(id);
         return convertirRespuesta(obtenerTorneo(id));
     }
 
@@ -223,20 +256,38 @@ public class TorneoService {
             );
         }
 
-        if (torneo.getInscritos().size() < MIN_INSCRITOS) {
+        int minimo = torneo.getTipo() == Torneo.Tipo.EQUIPOS
+                ? MIN_INSCRITOS_EQUIPOS
+                : MIN_INSCRITOS_INDIVIDUAL;
+
+        if (torneo.getInscritos().size() < minimo) {
             throw new ResponseStatusException(
                     CONFLICT,
-                    "Se necesitan al menos " + MIN_INSCRITOS
+                    "Se necesitan al menos " + minimo
                             + " inscritos para iniciar el torneo"
             );
         }
 
-        // El filtro repite el estado y el mínimo de inscritos para que un
-        // retiro o un inicio simultáneo no deje el torneo en un estado inválido.
+        int inscritos = torneo.getInscritos().size();
+        boolean eliminacion =
+                torneo.getFormato() == Torneo.Formato.ELIMINACION_DIRECTA;
+
+        // Sin byes: la eliminación directa necesita 2^n participantes
+        if (eliminacion && Integer.bitCount(inscritos) != 1) {
+            throw new ResponseStatusException(
+                    CONFLICT,
+                    "La eliminación directa requiere una cantidad de inscritos "
+                            + "potencia de 2 (8, 16, 32...); hay " + inscritos
+            );
+        }
+
+        // El filtro repite el estado y el mínimo (o la cantidad exacta en
+        // eliminación) para que un retiro o inscripción simultáneos no dejen
+        // el torneo en un estado inválido.
         Query query = conEstado(id, Torneo.Estado.INSCRIPCIONES)
-                .addCriteria(Criteria
-                        .where("inscritos." + (MIN_INSCRITOS - 1))
-                        .exists(true));
+                .addCriteria(eliminacion
+                        ? Criteria.where("inscritos").size(inscritos)
+                        : Criteria.where("inscritos." + (minimo - 1)).exists(true));
 
         if (mongoTemplate.updateFirst(
                 query,
@@ -268,6 +319,8 @@ public class TorneoService {
             );
         }
 
+        validarCampeon(torneo, ganadorId);
+
         if (mongoTemplate.updateFirst(
                 conEstado(id, Torneo.Estado.EN_CURSO),
                 new Update()
@@ -284,6 +337,44 @@ public class TorneoService {
         // y evaluar logros cuando existan esas entidades.
 
         return convertirRespuesta(obtenerTorneo(id));
+    }
+
+    // El campeón no lo decide el cliente: en eliminación directa es el
+    // ganador de la final; en liga, quien encabeza la clasificación.
+    private void validarCampeon(Torneo torneo, String ganadorId) {
+
+        if (torneo.getFormato() == Torneo.Formato.ELIMINACION_DIRECTA) {
+            List<Torneo.Fase> fases = fasesDe(torneo);
+            Torneo.Fase ultima =
+                    fases.isEmpty() ? null : fases.get(fases.size() - 1);
+
+            if (ultima == null || ultima.getEnfrentamientos().size() != 1
+                    || ultima.getEnfrentamientos().get(0).getGanadorId() == null) {
+                throw new ResponseStatusException(
+                        CONFLICT,
+                        "No se puede finalizar: la final aún no se ha jugado"
+                );
+            }
+
+            String campeon = ultima.getEnfrentamientos().get(0).getGanadorId();
+            if (!campeon.equals(ganadorId)) {
+                throw new ResponseStatusException(
+                        BAD_REQUEST,
+                        "El campeón debe ser el ganador de la final: " + campeon
+                );
+            }
+            return;
+        }
+
+        boolean encabeza = calcularClasificacion(torneo).stream()
+                .anyMatch(f -> f.posicion() == 1
+                        && f.participanteId().equals(ganadorId));
+        if (!encabeza) {
+            throw new ResponseStatusException(
+                    BAD_REQUEST,
+                    "El campeón de una liga debe encabezar la clasificación"
+            );
+        }
     }
 
     // ---------- Fases y rondas (D-04 / RF-22) ----------
@@ -337,6 +428,16 @@ public class TorneoService {
             validarSiguienteRonda(fases.get(cantidad - 1), participantes);
         }
 
+        // La primera ronda incluye a todos los inscritos (sin byes)
+        if (eliminacion && cantidad == 0
+                && participantes.size() != torneo.getInscritos().size()) {
+            throw new ResponseStatusException(
+                    BAD_REQUEST,
+                    "La primera ronda de eliminación directa debe incluir a "
+                            + "todos los inscritos (" + torneo.getInscritos().size() + ")"
+            );
+        }
+
         List<Torneo.Enfrentamiento> enfrentamientos = IntStream
                 .range(0, request.getEnfrentamientos().size())
                 .mapToObj(i -> {
@@ -376,6 +477,7 @@ public class TorneoService {
             );
         }
 
+        clasificacionCache.invalidar(id);
         return convertirRespuesta(obtenerTorneo(id));
     }
 
@@ -387,17 +489,8 @@ public class TorneoService {
 
         exigirEnCurso(torneo, "registrar ganadores de enfrentamientos");
 
-        Torneo.Enfrentamiento enfrentamiento = fasesDe(torneo).stream()
-                .filter(f -> f.getOrden().equals(orden))
-                .findFirst()
-                .orElseThrow(() -> new ResponseStatusException(
-                        NOT_FOUND, "No existe la fase " + orden))
-                .getEnfrentamientos().stream()
-                .filter(e -> e.getNumero().equals(numero))
-                .findFirst()
-                .orElseThrow(() -> new ResponseStatusException(
-                        NOT_FOUND, "No existe el enfrentamiento " + numero
-                        + " en la fase " + orden));
+        Torneo.Enfrentamiento enfrentamiento = buscarEnfrentamiento(
+                torneo, orden, numero);
 
         if (!ganadorId.equals(enfrentamiento.getParticipanteAId())
                 && !ganadorId.equals(enfrentamiento.getParticipanteBId())) {
@@ -431,7 +524,136 @@ public class TorneoService {
             );
         }
 
+        clasificacionCache.invalidar(id);
         return convertirRespuesta(obtenerTorneo(id));
+    }
+
+    // Asocia una partida finalizada a un enfrentamiento y toma de ella el
+    // ganador (D-05, RF-11). La partida debe ser del mismo videojuego, haber
+    // sido registrada con este torneo y tener como participantes a los dos
+    // del enfrentamiento, inscritos.
+    public TorneoResponse asociarPartida(
+            String id, Integer orden, Integer numero, String partidaId
+    ) {
+        Torneo torneo = obtenerTorneo(id);
+
+        exigirEnCurso(torneo, "asociar partidas a enfrentamientos");
+
+        Torneo.Enfrentamiento enfrentamiento = buscarEnfrentamiento(
+                torneo, orden, numero);
+
+        if (enfrentamiento.getGanadorId() != null) {
+            throw new ResponseStatusException(
+                    CONFLICT, "El enfrentamiento ya tiene un ganador"
+            );
+        }
+
+        boolean yaAsociada = fasesDe(torneo).stream()
+                .flatMap(f -> f.getEnfrentamientos().stream())
+                .anyMatch(e -> partidaId.equals(e.getPartidaId()));
+        if (yaAsociada) {
+            throw new ResponseStatusException(
+                    CONFLICT,
+                    "La partida ya está asociada a otro enfrentamiento"
+            );
+        }
+
+        Partida partida = partidaRepository.findById(partidaId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        NOT_FOUND, "No existe la partida " + partidaId));
+
+        if (!id.equals(partida.getTorneoId())) {
+            throw new ResponseStatusException(
+                    BAD_REQUEST, "La partida no pertenece a este torneo");
+        }
+        if (!torneo.getVideojuegoId().equals(partida.getVideojuegoId())) {
+            throw new ResponseStatusException(
+                    BAD_REQUEST,
+                    "La partida es de otro videojuego distinto al del torneo"
+            );
+        }
+        if (partida.getEstado() != Partida.EstadoPartida.FINALIZADA) {
+            throw new ResponseStatusException(
+                    CONFLICT, "La partida aún no está finalizada");
+        }
+
+        String ganadorId = ganadorDePartida(partida, torneo, enfrentamiento);
+
+        // Los arrayFilters exigen que el enfrentamiento siga sin ganador ni
+        // partida, así dos asociaciones simultáneas no se pisan.
+        Update update = new Update()
+                .set("fases.$[f].enfrentamientos.$[e].ganador_id", ganadorId)
+                .set("fases.$[f].enfrentamientos.$[e].partida_id", partidaId)
+                .filterArray(Criteria.where("f.orden").is(orden))
+                .filterArray(Criteria.where("e.numero").is(numero)
+                        .and("e.ganador_id").is(null));
+
+        if (mongoTemplate.updateFirst(
+                conEstado(id, Torneo.Estado.EN_CURSO), update, Torneo.class
+        ).getModifiedCount() == 0) {
+            throw new ResponseStatusException(
+                    CONFLICT,
+                    "No se pudo asociar la partida: el enfrentamiento ya "
+                            + "tiene ganador o el torneo cambió"
+            );
+        }
+
+        clasificacionCache.invalidar(id);
+        return convertirRespuesta(obtenerTorneo(id));
+    }
+
+    // Ganador según la partida. En torneos INDIVIDUAL compiten jugadores; en
+    // EQUIPOS, equipos, y un equipo gana si todos sus miembros tienen
+    // resultado individual VICTORIA. Valida que compitieron exactamente los
+    // dos del enfrentamiento, inscritos, con un único ganador.
+    private String ganadorDePartida(
+            Partida partida, Torneo torneo, Torneo.Enfrentamiento e
+    ) {
+        boolean porEquipo = torneo.getTipo() == Torneo.Tipo.EQUIPOS;
+
+        // participante (jugador o equipo) -> ¿todos sus resultados son victoria?
+        Map<String, Boolean> victoria = new LinkedHashMap<>();
+        for (Partida.Participante p : partida.getParticipantes()) {
+            String clave = porEquipo ? p.getEquipoId() : p.getJugadorId();
+            victoria.merge(
+                    clave,
+                    "VICTORIA".equalsIgnoreCase(p.getResultadoIndividual()),
+                    Boolean::logicalAnd
+            );
+        }
+
+        for (String participante : victoria.keySet()) {
+            if (participante == null
+                    || !torneo.getInscritos().contains(participante)) {
+                throw new ResponseStatusException(
+                        BAD_REQUEST,
+                        "El participante " + participante + " de la partida "
+                                + "no está inscrito en el torneo"
+                );
+            }
+        }
+
+        if (!victoria.keySet().equals(
+                Set.of(e.getParticipanteAId(), e.getParticipanteBId()))) {
+            throw new ResponseStatusException(
+                    BAD_REQUEST,
+                    "Los participantes de la partida deben ser exactamente "
+                            + "los del enfrentamiento"
+            );
+        }
+
+        List<String> ganadores = victoria.entrySet().stream()
+                .filter(Map.Entry::getValue)
+                .map(Map.Entry::getKey)
+                .toList();
+        if (ganadores.size() != 1) {
+            throw new ResponseStatusException(
+                    CONFLICT,
+                    "La partida debe tener exactamente un ganador "
+                            + "(resultado VICTORIA)"
+            );
+        }
+        return ganadores.get(0);
     }
 
     // En eliminación directa la ronda nueva se arma solo con los ganadores
@@ -464,6 +686,22 @@ public class TorneoService {
                             + "ganadores de la anterior: " + ganadores
             );
         }
+    }
+
+    private Torneo.Enfrentamiento buscarEnfrentamiento(
+            Torneo torneo, Integer orden, Integer numero
+    ) {
+        return fasesDe(torneo).stream()
+                .filter(f -> f.getOrden().equals(orden))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(
+                        NOT_FOUND, "No existe la fase " + orden))
+                .getEnfrentamientos().stream()
+                .filter(e -> e.getNumero().equals(numero))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(
+                        NOT_FOUND, "No existe el enfrentamiento " + numero
+                        + " en la fase " + orden));
     }
 
     private void exigirEnCurso(Torneo torneo, String accion) {
@@ -515,6 +753,76 @@ public class TorneoService {
         return convertirRespuesta(obtenerTorneo(id));
     }
 
+    // ---------- Clasificación (D-06, RF-48) ----------
+
+    // Tabla de posiciones calculada desde los enfrentamientos con ganador.
+    // Incluye a todos los inscritos. Orden: puntos, victorias y menos
+    // derrotas; los empates comparten posición (1, 2, 2, 4).
+    public List<PosicionResponse> clasificacion(String id) {
+
+        var enCache = clasificacionCache.leer(id);
+        if (enCache.isPresent()) {
+            return enCache.get();
+        }
+
+        List<PosicionResponse> tabla = calcularClasificacion(obtenerTorneo(id));
+        clasificacionCache.guardar(id, tabla);
+        return tabla;
+    }
+
+    private List<PosicionResponse> calcularClasificacion(Torneo torneo) {
+
+        Map<String, int[]> filas = new LinkedHashMap<>(); // {jugados, ganados}
+        torneo.getInscritos().forEach(p -> filas.put(p, new int[2]));
+
+        for (Torneo.Fase fase : fasesDe(torneo)) {
+            for (Torneo.Enfrentamiento e : fase.getEnfrentamientos()) {
+                if (e.getGanadorId() == null) {
+                    continue;
+                }
+                for (String p : new String[]{
+                        e.getParticipanteAId(), e.getParticipanteBId()}) {
+                    int[] fila = filas.get(p);
+                    if (fila != null) {
+                        fila[0]++;
+                        if (p.equals(e.getGanadorId())) {
+                            fila[1]++;
+                        }
+                    }
+                }
+            }
+        }
+
+        List<PosicionResponse> ordenadas = filas.entrySet().stream()
+                .map(en -> new PosicionResponse(
+                        0, en.getKey(), en.getValue()[0], en.getValue()[1],
+                        en.getValue()[0] - en.getValue()[1],
+                        en.getValue()[1] * PUNTOS_POR_VICTORIA))
+                .sorted(Comparator
+                        .comparingInt(PosicionResponse::puntos).reversed()
+                        .thenComparing(Comparator
+                                .comparingInt(PosicionResponse::perdidos))
+                        .thenComparing(PosicionResponse::participanteId))
+                .toList();
+
+        List<PosicionResponse> resultado = new ArrayList<>();
+        for (int i = 0; i < ordenadas.size(); i++) {
+            PosicionResponse f = ordenadas.get(i);
+            int posicion = i + 1;
+            if (i > 0) {
+                PosicionResponse previa = ordenadas.get(i - 1);
+                if (previa.puntos() == f.puntos()
+                        && previa.perdidos() == f.perdidos()) {
+                    posicion = resultado.get(i - 1).posicion();
+                }
+            }
+            resultado.add(new PosicionResponse(
+                    posicion, f.participanteId(), f.jugados(), f.ganados(),
+                    f.perdidos(), f.puntos()));
+        }
+        return resultado;
+    }
+
     // ---------- Auxiliares ----------
 
     private Torneo obtenerTorneo(String id) {
@@ -557,8 +865,21 @@ public class TorneoService {
             );
         }
 
-        // Pendiente (RF-20): validar que la temporada exista y que las
-        // fechas del torneo estén dentro de su rango, cuando exista Temporada.
+        Temporada temporada = temporadaRepository
+                .findById(request.getTemporadaId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        BAD_REQUEST, "La temporada no existe"
+                ));
+
+        if (request.getFechaInicio().isBefore(temporada.getFechaInicio())
+                || request.getFechaFin().isAfter(temporada.getFechaFin())) {
+            throw new ResponseStatusException(
+                    BAD_REQUEST,
+                    "Las fechas del torneo deben estar dentro de la temporada ("
+                            + temporada.getFechaInicio() + " a "
+                            + temporada.getFechaFin() + ")"
+            );
+        }
     }
 
     private TorneoResponse convertirRespuesta(Torneo torneo) {
