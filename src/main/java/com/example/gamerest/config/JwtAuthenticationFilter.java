@@ -31,9 +31,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             "/api/jugadores/login"
     );
 
-    // Consultas que sí requieren sesión: los datos de la propia sesión
+    // Consultas que sí requieren sesión: datos del propio jugador
     private static final Set<String> LECTURAS_PRIVADAS = Set.of(
-            "/api/jugadores/sesion"
+            "/api/jugadores/sesion",
+            "/api/emparejamiento/estado"
     );
 
     private final JwtService jwtService;
