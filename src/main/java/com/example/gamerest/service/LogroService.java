@@ -4,6 +4,7 @@ import com.example.gamerest.dto.LogroRequest;
 import com.example.gamerest.dto.LogroResponse;
 import com.example.gamerest.entity.Jugador;
 import com.example.gamerest.entity.Logro;
+import com.example.gamerest.repository.JugadorRepository;
 import com.example.gamerest.repository.LogroRepository;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
@@ -20,7 +21,10 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
@@ -31,13 +35,16 @@ public class LogroService {
     private static final Logger log = LoggerFactory.getLogger(LogroService.class);
 
     private final LogroRepository logroRepository;
+    private final JugadorRepository jugadorRepository;
     private final MongoTemplate mongoTemplate;
 
     public LogroService(
             LogroRepository logroRepository,
+            JugadorRepository jugadorRepository,
             MongoTemplate mongoTemplate
     ) {
         this.logroRepository = logroRepository;
+        this.jugadorRepository = jugadorRepository;
         this.mongoTemplate = mongoTemplate;
     }
 
@@ -102,6 +109,55 @@ public class LogroService {
                 ),
                 Jugador.class
         );
+    }
+
+    // ---------- Otorgamiento automático (RF-30) ----------
+
+    // Se llama cada vez que cambian las estadísticas del jugador (partida
+    // finalizada o torneo ganado). Otorga los logros del catálogo que aún
+    // no tiene y cuya condición ya cumple. El filtro "logros.logroId $ne"
+    // va dentro de la propia escritura: si dos evaluaciones simultáneas
+    // otorgan el mismo logro, solo una lo agrega.
+    public void evaluarLogros(String jugadorId) {
+        Jugador jugador = jugadorRepository.findById(jugadorId).orElse(null);
+        if (jugador == null) {
+            return;
+        }
+
+        Set<String> obtenidos = jugador.getLogros().stream()
+                .map(Jugador.LogroJugador::getLogroId)
+                .collect(Collectors.toSet());
+
+        for (Logro logro : logroRepository.findAll()) {
+            if (obtenidos.contains(logro.getId())
+                    || !cumple(jugador.getEstadisticas(), logro.getCondicion())) {
+                continue;
+            }
+            mongoTemplate.updateFirst(
+                    Query.query(Criteria.where("_id").is(jugadorId)
+                            .and("logros.logroId").ne(logro.getId())),
+                    new Update().push("logros", new Jugador.LogroJugador(
+                            logro.getId(), LocalDateTime.now()
+                    )),
+                    Jugador.class
+            );
+        }
+    }
+
+    private boolean cumple(Jugador.Estadisticas e, Logro.Condicion c) {
+        if (e == null || c == null || c.getTipo() == null
+                || c.getValorObjetivo() == null) {
+            return false;
+        }
+        Number actual = switch (c.getTipo()) {
+            case PARTIDAS_JUGADAS -> e.getPartidasJugadas();
+            case VICTORIAS -> e.getVictorias();
+            case HORAS_JUGADAS -> e.getHorasJugadas();
+            case NIVEL -> e.getNivel();
+            case PUNTAJE_HABILIDAD -> e.getPuntajeHabilidad();
+            case TORNEOS_GANADOS -> e.getTorneosGanados();
+        };
+        return actual != null && actual.doubleValue() >= c.getValorObjetivo();
     }
 
     // ---------- Auxiliares ----------

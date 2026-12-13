@@ -67,7 +67,7 @@ class MapeoDocumentosTest {
     @Test
     void jugador() {
         Jugador j = new Jugador();
-        j.setEstadisticas(new Jugador.Estadisticas(120, 75, 45, 250.5, 20, 1850.0));
+        j.setEstadisticas(new Jugador.Estadisticas(120, 75, 45, 250.5, 20, 1850.0, 2));
         j.setLogros(List.of(new Jugador.LogroJugador(A, LocalDateTime.now())));
         j.setSiguiendo(List.of(B));
 
@@ -75,7 +75,8 @@ class MapeoDocumentosTest {
 
         assertEquals(Map.of(
                 "partidas_jugadas", 120, "victorias", 75, "derrotas", 45,
-                "horas_jugadas", 250.5, "nivel", 20, "puntaje_habilidad", 1850.0
+                "horas_jugadas", 250.5, "nivel", 20, "puntaje_habilidad", 1850.0,
+                "torneos_ganados", 2
         ), sub(d, "estadisticas"));
         assertEquals(OID_A, primero(d, "logros").get("logro_id"));
         assertInstanceOf(java.util.Date.class, primero(d, "logros").get("fecha_obtencion"));

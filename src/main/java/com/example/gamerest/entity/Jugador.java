@@ -77,6 +77,9 @@ public class Jugador {
 
         @Field("puntaje_habilidad")
         private Double puntajeHabilidad = 0.0;
+
+        @Field("torneos_ganados")
+        private Integer torneosGanados = 0;
     }
 
     // Logros obtenidos por el jugador

@@ -4,6 +4,7 @@ import com.example.gamerest.dto.LogroRequest;
 import com.example.gamerest.dto.LogroResponse;
 import com.example.gamerest.entity.Jugador;
 import com.example.gamerest.entity.Logro;
+import com.example.gamerest.repository.JugadorRepository;
 import com.example.gamerest.repository.LogroRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
@@ -12,6 +13,9 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -20,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -27,7 +32,9 @@ class LogroServiceTest {
 
     private final LogroRepository logroRepository = mock(LogroRepository.class);
     private final MongoTemplate mongoTemplate = mock(MongoTemplate.class);
-    private final LogroService service = new LogroService(logroRepository, mongoTemplate);
+    private final JugadorRepository jugadorRepository = mock(JugadorRepository.class);
+    private final LogroService service =
+            new LogroService(logroRepository, jugadorRepository, mongoTemplate);
 
     private LogroRequest request(String nombre) {
         LogroRequest r = new LogroRequest();
@@ -122,5 +129,58 @@ class LogroServiceTest {
         assertThrows(ResponseStatusException.class, () -> service.eliminar("nope"));
         verify(logroRepository, never()).deleteById(any());
         verify(mongoTemplate, never()).updateMulti(any(Query.class), any(Update.class), eq(Jugador.class));
+    }
+
+    // ---------- Otorgamiento automático (RF-30) ----------
+
+    private Logro logro(String id, Logro.TipoCondicion tipo, int objetivo) {
+        Logro l = new Logro();
+        l.setId(id);
+        l.setNombre(id);
+        l.setCondicion(new Logro.Condicion(tipo, objetivo));
+        return l;
+    }
+
+    private Jugador jugadorConPartidas(int partidas) {
+        Jugador j = new Jugador();
+        j.setId("j1");
+        j.setLogros(new ArrayList<>());
+        j.getEstadisticas().setPartidasJugadas(partidas);
+        return j;
+    }
+
+    @Test
+    void evaluarOtorgaSoloLosLogrosCumplidos() {
+        when(jugadorRepository.findById("j1")).thenReturn(Optional.of(jugadorConPartidas(100)));
+        when(logroRepository.findAll()).thenReturn(List.of(
+                logro("veterano", Logro.TipoCondicion.PARTIDAS_JUGADAS, 100),
+                logro("leyenda", Logro.TipoCondicion.PARTIDAS_JUGADAS, 500),
+                logro("campeon", Logro.TipoCondicion.TORNEOS_GANADOS, 1)));
+
+        service.evaluarLogros("j1");
+
+        verify(mongoTemplate, times(1)).updateFirst(any(Query.class), any(Update.class), eq(Jugador.class));
+    }
+
+    @Test
+    void evaluarNoRepiteUnLogroYaObtenido() {
+        Jugador j = jugadorConPartidas(100);
+        j.getLogros().add(new Jugador.LogroJugador("veterano", LocalDateTime.now()));
+        when(jugadorRepository.findById("j1")).thenReturn(Optional.of(j));
+        when(logroRepository.findAll()).thenReturn(List.of(
+                logro("veterano", Logro.TipoCondicion.PARTIDAS_JUGADAS, 100)));
+
+        service.evaluarLogros("j1");
+
+        verify(mongoTemplate, never()).updateFirst(any(Query.class), any(Update.class), eq(Jugador.class));
+    }
+
+    @Test
+    void evaluarIgnoraJugadorInexistente() {
+        when(jugadorRepository.findById("x")).thenReturn(Optional.empty());
+
+        service.evaluarLogros("x");
+
+        verify(mongoTemplate, never()).updateFirst(any(Query.class), any(Update.class), eq(Jugador.class));
     }
 }

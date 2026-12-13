@@ -43,6 +43,7 @@ public class PartidaService {
     private final TemporadaRepository temporadaRepository;
     private final EquipoRepository equipoRepository;
     private final TorneoRepository torneoRepository;
+    private final JugadorService jugadorService;
 
     public PartidaService(
             PartidaRepository partidaRepository,
@@ -50,7 +51,8 @@ public class PartidaService {
             JugadorRepository jugadorRepository,
             TemporadaRepository temporadaRepository,
             EquipoRepository equipoRepository,
-            TorneoRepository torneoRepository
+            TorneoRepository torneoRepository,
+            JugadorService jugadorService
     ) {
         this.partidaRepository = partidaRepository;
         this.videojuegoRepository = videojuegoRepository;
@@ -58,6 +60,7 @@ public class PartidaService {
         this.temporadaRepository = temporadaRepository;
         this.equipoRepository = equipoRepository;
         this.torneoRepository = torneoRepository;
+        this.jugadorService = jugadorService;
     }
 
 
@@ -411,6 +414,17 @@ public class PartidaService {
 
         // Guardar en MongoDB
         Partida partidaGuardada = partidaRepository.save(partida);
+
+        // RF-13: solo una partida finalizada afecta las estadísticas
+        // (y, por ellas, los logros). EN_CURSO y CANCELADA no.
+        if (partidaGuardada.getEstado() == Partida.EstadoPartida.FINALIZADA) {
+            double horas = partidaGuardada.getDuracionMinutos() == null
+                    ? 0 : partidaGuardada.getDuracionMinutos() / 60.0;
+            for (Partida.Participante p : partidaGuardada.getParticipantes()) {
+                jugadorService.actualizarEstadisticasPartida(
+                        p.getJugadorId(), p.getResultadoIndividual(), horas);
+            }
+        }
 
         return convertirResponse(partidaGuardada);
     }
