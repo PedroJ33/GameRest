@@ -7,6 +7,7 @@ import lombok.Setter;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
+import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -25,11 +26,11 @@ public class Torneo {
     private String nombre;
 
     // Referencia a videojuegos._id
-    @Field("videojuego_id")
+    @Field(value = "videojuego_id", targetType = FieldType.OBJECT_ID)
     private String videojuegoId;
 
     // Referencia a temporadas._id
-    @Field("temporada_id")
+    @Field(value = "temporada_id", targetType = FieldType.OBJECT_ID)
     private String temporadaId;
 
     private Estado estado = Estado.INSCRIPCIONES;
@@ -45,13 +46,14 @@ public class Torneo {
     // INDIVIDUAL: ids de jugadores. EQUIPOS: ids de equipos.
     private Tipo tipo;
 
+    @Field(targetType = FieldType.OBJECT_ID)
     private List<String> inscritos = new ArrayList<>();
 
     // Fases o rondas programadas, en orden (RF-22)
     private List<Fase> fases = new ArrayList<>();
 
     // Se registra al finalizar el torneo
-    @Field("ganador_id")
+    @Field(value = "ganador_id", targetType = FieldType.OBJECT_ID)
     private String ganadorId;
 
     @Getter
@@ -77,17 +79,17 @@ public class Torneo {
         // Posición dentro de la fase, empieza en 1
         private Integer numero;
 
-        @Field("participante_a_id")
+        @Field(value = "participante_a_id", targetType = FieldType.OBJECT_ID)
         private String participanteAId;
 
-        @Field("participante_b_id")
+        @Field(value = "participante_b_id", targetType = FieldType.OBJECT_ID)
         private String participanteBId;
 
-        @Field("ganador_id")
+        @Field(value = "ganador_id", targetType = FieldType.OBJECT_ID)
         private String ganadorId;
 
         // Referencia a partidas._id; de ahí sale el ganador (D-05)
-        @Field("partida_id")
+        @Field(value = "partida_id", targetType = FieldType.OBJECT_ID)
         private String partidaId;
 
         public Enfrentamiento(

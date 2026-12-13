@@ -31,8 +31,13 @@ Rama: `feature/torneos_impl`
 |---|---|---|
 | **Atlas: el torneo sembrado `Copa GameRest 2026` (`655a…0005`) tenía otro esquema** (estado y formato en texto libre, `inscritos` como objetos, fases con otros nombres). Se normalizó al esquema de la entidad; el original está en la colección `torneos_respaldo_seed`. Sigue sin cumplir las reglas: está EN_CURSO con 1 inscrito y su rival (`…0010`) no está inscrito. Conserva `partida_id` en el enfrentamiento y un campo `clasificacion` embebido que la entidad ignora. | Datos de demostración inconsistentes; `fecha_inicio` se ve un día antes por la zona horaria. | Borrarlo o completarlo cuando el equipo defina los datos de prueba. |
 | El ganador de un enfrentamiento aún puede enviarlo el cliente con el endpoint manual. | Un resultado mal reportado se acepta. | Usar la asociación de partida; restringir o quitar el endpoint manual cuando el equipo lo decida. |
-| Errores con `ResponseStatusException` (404/409/400), distinto al resto del proyecto, que usa `IllegalArgumentException` y devuelve 500. | Respuestas de error inconsistentes entre módulos. | Acordar con el equipo un manejador global (`@RestControllerAdvice`) y unificar. |
 | `DELETE` borra físicamente el torneo. | Se pierde el torneo sin rastro, a diferencia de videojuegos, que se desactiva. | Confirmar con el equipo si debe ser un borrado lógico. |
+| **La contraseña de Atlas sigue en el historial de git** (desde la rama `fixes` ya no está en `application.properties`). | Cualquiera con acceso al repo puede entrar a la base de datos. | El dueño de la cuenta de Atlas debe rotar la contraseña y repartir la nueva por privado (`MONGODB_URI` en `.env`). |
 | Sin índices (la creación automática está desactivada por defecto). | Consultas más lentas al crecer los torneos. | Crear índices sobre `estado` y `videojuego_id` cuando haya volumen. |
-| **Credenciales de Atlas en texto plano** en `application.properties`, que no está ignorado por git. | Cualquiera con acceso al repo puede entrar a la base de datos; ya están en el historial. | Moverlas a una variable de entorno y rotar la contraseña. |
-| `gradlew` sin permiso de ejecución. | Falla `./gradlew` en Linux. | Usar `bash gradlew` o `chmod +x gradlew`. |
+
+## Correcciones transversales (rama `fixes`)
+
+- **Modelo de documentos:** `Jugador`, `Equipo`, `Partida`, `EstadisticaTemporada` y `Torneo` escriben snake_case y referencias como `ObjectId`, igual que los datos de Atlas. `MapeoDocumentosTest` lo comprueba. Los 6 documentos que no seguían el modelo se migraron; los originales están en la colección `respaldo_fixes_20261212`.
+- **Sesión obligatoria al escribir (RF-07):** todo `POST`, `PUT`, `PATCH` y `DELETE` en `/api` pide `Authorization: Bearer <token>`, salvo `/api/jugadores/registro` y `/api/jugadores/login`. En Swagger, botón **Authorize**. Solo el capitán agrega o retira miembros y cambia la capitanía, y el creador de un equipo debe ser su capitán.
+- **Errores:** respuesta única `ProblemDetail` (`status`, `title`, `detail`) en `ManejadorErrores`: 400 reglas y campos inválidos (con `errores` por campo), 401 credenciales, 403 permisos, 404 no encontrado, 409 duplicados.
+- **Configuración:** la URI de Atlas se lee de `MONGODB_URI` en `.env` (ver `.env.example`).

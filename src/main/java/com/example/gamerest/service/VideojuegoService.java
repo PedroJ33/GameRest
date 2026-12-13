@@ -8,6 +8,9 @@ import org.springframework.stereotype.Service;
 import java.util.Set;
 import java.util.HashSet;
 import java.util.Locale;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 import java.util.List;
 
@@ -94,7 +97,7 @@ public class VideojuegoService {
         validarVideojuego(request);
 
         if (videojuegoRepository.existsByTituloIgnoreCase(request.getTitulo())) {
-            throw new IllegalArgumentException(
+            throw new ResponseStatusException(CONFLICT,
                     "Ya existe un videojuego con ese título"
             );
         }
@@ -139,7 +142,7 @@ public class VideojuegoService {
         videojuegoRepository.findByTituloIgnoreCase(request.getTitulo())
                 .ifPresent(existente -> {
                     if (!existente.getId().equals(id)) {
-                        throw new IllegalArgumentException(
+                        throw new ResponseStatusException(CONFLICT,
                                 "Ya existe otro videojuego con ese título"
                         );
                     }
@@ -167,7 +170,7 @@ public class VideojuegoService {
 
         Videojuego videojuego = videojuegoRepository.findById(id)
                 .orElseThrow(() ->
-                        new IllegalArgumentException(
+                        new ResponseStatusException(NOT_FOUND,
                                 "No existe el videojuego con ID: " + id
                         )
                 );
@@ -255,7 +258,7 @@ public class VideojuegoService {
     public VideojuegoResponse importarDesdeSteam(Integer steamAppId) {
 
         if (videojuegoRepository.existsBySteamAppId(steamAppId)) {
-            throw new IllegalArgumentException(
+            throw new ResponseStatusException(CONFLICT,
                     "Este videojuego ya fue importado desde Steam"
             );
         }

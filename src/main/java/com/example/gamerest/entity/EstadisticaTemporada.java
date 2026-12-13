@@ -9,6 +9,7 @@ import lombok.Setter;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
+import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -23,16 +24,16 @@ public class EstadisticaTemporada {
     @Id
     private String id;
 
-    @Field("temporada_id")
+    @Field(value = "temporada_id", targetType = FieldType.OBJECT_ID)
     private String temporadaId;
 
-    @Field("jugador_id")
+    @Field(value = "jugador_id", targetType = FieldType.OBJECT_ID)
     private String jugadorId;
 
-    @Field("videojuego_id")
+    @Field(value = "videojuego_id", targetType = FieldType.OBJECT_ID)
     private String videojuegoId;
 
-    @Field("partidas_jugadas")
+    @Field("partidas")
     private Integer partidasJugadas = 0;
 
     private Integer victorias = 0;

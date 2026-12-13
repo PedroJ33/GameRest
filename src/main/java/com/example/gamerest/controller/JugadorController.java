@@ -1,5 +1,8 @@
 package com.example.gamerest.controller;
 
+import com.example.gamerest.config.JwtAuthenticationFilter;
+import org.springframework.web.server.ResponseStatusException;
+
 import com.example.gamerest.dto.JugadorRequest;
 import com.example.gamerest.dto.JugadorResponse;
 import com.example.gamerest.service.JugadorService;
@@ -112,15 +115,13 @@ public class JugadorController {
             @Valid @RequestBody JugadorUpdateRequest request,
             HttpServletRequest httpRequest) {
 
-        String jugadorAutenticadoId =
-                (String) httpRequest.getAttribute("jugadorAutenticadoId");
+        String jugadorAutenticadoId = (String) httpRequest.getAttribute(
+                JwtAuthenticationFilter.ATRIBUTO_JUGADOR);
 
-        // Comprobar que el jugador modifica su propio perfil
-        if (jugadorAutenticadoId == null ||
-                !jugadorAutenticadoId.equals(id)) {
-
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body("No puedes modificar el perfil de otro jugador");
+        // Comprobar que el jugador modifica su propio perfil (RF-08)
+        if (!id.equals(jugadorAutenticadoId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "No puedes modificar el perfil de otro jugador");
         }
 
         return ResponseEntity.ok(

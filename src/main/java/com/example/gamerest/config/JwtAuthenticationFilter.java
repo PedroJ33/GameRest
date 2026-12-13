@@ -5,12 +5,26 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
+import java.util.Set;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    // Atributo de la petición con el id del jugador autenticado
+    public static final String ATRIBUTO_JUGADOR = "jugadorAutenticadoId";
+
+    // Consultar no requiere sesión
+    private static final Set<String> METODOS_DE_LECTURA = Set.of("GET", "HEAD", "OPTIONS");
+
+    // Únicas operaciones de escritura abiertas: crear cuenta e iniciar sesión
+    private static final Set<String> RUTAS_PUBLICAS = Set.of(
+            "/api/jugadores/registro",
+            "/api/jugadores/login"
+    );
 
     private final JwtService jwtService;
 
@@ -27,10 +41,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String ruta = request.getRequestURI();
 
-        // Proteger la actualización del perfil
+        // RF-07: toda operación que modifica información requiere sesión
         boolean requiereAutenticacion =
-                request.getMethod().equals("PUT")
-                        && ruta.matches("^/api/jugadores/[^/]+$");
+                ruta.startsWith("/api/")
+                        && !METODOS_DE_LECTURA.contains(request.getMethod())
+                        && !RUTAS_PUBLICAS.contains(ruta);
 
         if (!requiereAutenticacion) {
             filterChain.doFilter(request, response);
@@ -40,28 +55,32 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String encabezado = request.getHeader("Authorization");
 
         if (encabezado == null || !encabezado.startsWith("Bearer ")) {
-            response.sendError(
-                    HttpServletResponse.SC_UNAUTHORIZED,
-                    "Se requiere un token de autenticación"
-            );
+            rechazar(response, "Se requiere un token de autenticación");
             return;
         }
 
         String token = encabezado.substring(7);
 
         if (!jwtService.validarToken(token)) {
-            response.sendError(
-                    HttpServletResponse.SC_UNAUTHORIZED,
-                    "El token es inválido o ha expirado"
-            );
+            rechazar(response, "El token es inválido o ha expirado");
             return;
         }
 
-        String jugadorId = jwtService.extraerJugadorId(token);
-
         // Guardar la identidad autenticada para el controlador
-        request.setAttribute("jugadorAutenticadoId", jugadorId);
+        request.setAttribute(ATRIBUTO_JUGADOR, jwtService.extraerJugadorId(token));
 
         filterChain.doFilter(request, response);
+    }
+
+    // Misma forma de error que el resto de la API (ProblemDetail)
+    private void rechazar(HttpServletResponse response, String detalle)
+            throws IOException {
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write(
+                "{\"type\":\"about:blank\",\"title\":\"Unauthorized\","
+                        + "\"status\":401,\"detail\":\"" + detalle + "\"}"
+        );
     }
 }

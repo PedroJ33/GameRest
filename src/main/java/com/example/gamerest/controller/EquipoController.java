@@ -1,6 +1,7 @@
 
 package com.example.gamerest.controller;
 
+import com.example.gamerest.config.JwtAuthenticationFilter;
 import com.example.gamerest.dto.EquipoRequest;
 import com.example.gamerest.dto.EquipoResponse;
 import com.example.gamerest.service.EquipoService;
@@ -67,18 +68,20 @@ public class EquipoController {
     @PutMapping("/{equipoId}/capitan")
     public EquipoResponse cambiarCapitan(
             @PathVariable String equipoId,
-            @Valid @RequestBody CambiarCapitanRequest request
+            @Valid @RequestBody CambiarCapitanRequest request,
+            @RequestAttribute(JwtAuthenticationFilter.ATRIBUTO_JUGADOR) String jugadorAutenticadoId
     ) {
-        return equipoService.cambiarCapitan(equipoId, request);
+        return equipoService.cambiarCapitan(equipoId, request, jugadorAutenticadoId);
     }
 
     // Retirar integrante de un equipo
     @DeleteMapping("/{equipoId}/miembros/{jugadorId}")
     public EquipoResponse retirarMiembro(
             @PathVariable String equipoId,
-            @PathVariable String jugadorId
+            @PathVariable String jugadorId,
+            @RequestAttribute(JwtAuthenticationFilter.ATRIBUTO_JUGADOR) String jugadorAutenticadoId
     ) {
-        return equipoService.retirarMiembro(equipoId, jugadorId);
+        return equipoService.retirarMiembro(equipoId, jugadorId, jugadorAutenticadoId);
     }
 
 
@@ -94,9 +97,10 @@ public class EquipoController {
     @PostMapping("/{equipoId}/miembros")
     public EquipoResponse agregarMiembro(
             @PathVariable String equipoId,
-            @Valid @RequestBody MiembroEquipoRequest request
+            @Valid @RequestBody MiembroEquipoRequest request,
+            @RequestAttribute(JwtAuthenticationFilter.ATRIBUTO_JUGADOR) String jugadorAutenticadoId
     ) {
-        return equipoService.agregarMiembro(equipoId, request);
+        return equipoService.agregarMiembro(equipoId, request, jugadorAutenticadoId);
     }
 
 
@@ -105,8 +109,9 @@ public class EquipoController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public EquipoResponse crearEquipo(
-            @Valid @RequestBody EquipoRequest request
+            @Valid @RequestBody EquipoRequest request,
+            @RequestAttribute(JwtAuthenticationFilter.ATRIBUTO_JUGADOR) String jugadorAutenticadoId
     ) {
-        return equipoService.crearEquipo(request);
+        return equipoService.crearEquipo(request, jugadorAutenticadoId);
     }
 }

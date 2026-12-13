@@ -509,7 +509,7 @@ public class TorneoService {
         // El arrayFilter exige que el enfrentamiento siga sin ganador, así
         // dos registros simultáneos no se pisan.
         Update update = new Update()
-                .set("fases.$[f].enfrentamientos.$[e].ganador_id", ganadorId)
+                .set("fases.$[f].enfrentamientos.$[e].ganadorId", ganadorId)
                 .filterArray(Criteria.where("f.orden").is(orden))
                 .filterArray(Criteria.where("e.numero").is(numero)
                         .and("e.ganador_id").is(null));
@@ -582,8 +582,8 @@ public class TorneoService {
         // Los arrayFilters exigen que el enfrentamiento siga sin ganador ni
         // partida, así dos asociaciones simultáneas no se pisan.
         Update update = new Update()
-                .set("fases.$[f].enfrentamientos.$[e].ganador_id", ganadorId)
-                .set("fases.$[f].enfrentamientos.$[e].partida_id", partidaId)
+                .set("fases.$[f].enfrentamientos.$[e].ganadorId", ganadorId)
+                .set("fases.$[f].enfrentamientos.$[e].partidaId", partidaId)
                 .filterArray(Criteria.where("f.orden").is(orden))
                 .filterArray(Criteria.where("e.numero").is(numero)
                         .and("e.ganador_id").is(null));
