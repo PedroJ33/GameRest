@@ -194,4 +194,15 @@ class MapeoDocumentosTest {
                         .append("fases.$[f].enfrentamientos.$[e].partida_id", OID_B),
                 sub(ganador, "$set"));
     }
+
+    @Test
+    void resena() {
+        Resena r = new Resena(null, A, B, 4, "Muy bueno", LocalDateTime.now());
+
+        Document d = escribir(r);
+
+        assertEquals(OID_A, d.get("jugador_id"));
+        assertEquals(OID_B, d.get("videojuego_id"));
+        assertEquals(4, d.get("calificacion"));
+    }
 }
