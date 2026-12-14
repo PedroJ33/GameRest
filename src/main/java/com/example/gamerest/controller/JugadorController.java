@@ -6,6 +6,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.example.gamerest.dto.JugadorRequest;
 import com.example.gamerest.dto.JugadorResponse;
 import com.example.gamerest.service.JugadorService;
+import com.example.gamerest.service.SesionService;
 import com.example.gamerest.dto.JugadorUpdateRequest;
 import jakarta.validation.Valid;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,9 +23,11 @@ import java.util.List;
 public class JugadorController {
 
     private final JugadorService jugadorService;
+    private final SesionService sesionService;
 
-    public JugadorController(JugadorService jugadorService) {
+    public JugadorController(JugadorService jugadorService, SesionService sesionService) {
         this.jugadorService = jugadorService;
+        this.sesionService = sesionService;
     }
 
     // Registrar jugador
@@ -135,9 +138,12 @@ public class JugadorController {
     public ResponseEntity<LoginResponse> iniciarSesion(
             @Valid @RequestBody LoginRequest request) {
 
-        return ResponseEntity.ok(
-                jugadorService.iniciarSesion(request)
-        );
+        LoginResponse respuesta = jugadorService.iniciarSesion(request);
+
+        // J-04: la sesión queda activa en Redis con expiración
+        sesionService.abrir(respuesta.getToken());
+
+        return ResponseEntity.ok(respuesta);
     }
 
 
