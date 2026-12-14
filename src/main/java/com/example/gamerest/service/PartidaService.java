@@ -15,6 +15,8 @@ import com.example.gamerest.entity.Torneo;
 import com.example.gamerest.repository.TorneoRepository;
 import java.util.HashSet;
 import java.util.Set;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -41,6 +43,7 @@ public class PartidaService {
     private final TemporadaRepository temporadaRepository;
     private final EquipoRepository equipoRepository;
     private final TorneoRepository torneoRepository;
+    private final JugadorService jugadorService;
 
     public PartidaService(
             PartidaRepository partidaRepository,
@@ -48,7 +51,8 @@ public class PartidaService {
             JugadorRepository jugadorRepository,
             TemporadaRepository temporadaRepository,
             EquipoRepository equipoRepository,
-            TorneoRepository torneoRepository
+            TorneoRepository torneoRepository,
+            JugadorService jugadorService
     ) {
         this.partidaRepository = partidaRepository;
         this.videojuegoRepository = videojuegoRepository;
@@ -56,6 +60,7 @@ public class PartidaService {
         this.temporadaRepository = temporadaRepository;
         this.equipoRepository = equipoRepository;
         this.torneoRepository = torneoRepository;
+        this.jugadorService = jugadorService;
     }
 
 
@@ -410,6 +415,17 @@ public class PartidaService {
         // Guardar en MongoDB
         Partida partidaGuardada = partidaRepository.save(partida);
 
+        // RF-13: solo una partida finalizada afecta las estadísticas
+        // (y, por ellas, los logros). EN_CURSO y CANCELADA no.
+        if (partidaGuardada.getEstado() == Partida.EstadoPartida.FINALIZADA) {
+            double horas = partidaGuardada.getDuracionMinutos() == null
+                    ? 0 : partidaGuardada.getDuracionMinutos() / 60.0;
+            for (Partida.Participante p : partidaGuardada.getParticipantes()) {
+                jugadorService.actualizarEstadisticasPartida(
+                        p.getJugadorId(), p.getResultadoIndividual(), horas);
+            }
+        }
+
         return convertirResponse(partidaGuardada);
     }
 
@@ -541,7 +557,7 @@ public class PartidaService {
 
         // Validar que el jugador exista
         if (!jugadorRepository.existsById(jugadorId)) {
-            throw new IllegalArgumentException(
+            throw new ResponseStatusException(NOT_FOUND,
                     "No existe el jugador con ID: " + jugadorId
             );
         }
@@ -573,13 +589,13 @@ public class PartidaService {
     ) {
         // Validar que el jugador exista
         jugadorRepository.findById(jugadorId)
-                .orElseThrow(() -> new RuntimeException(
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND,
                         "No existe el jugador con ID: " + jugadorId
                 ));
 
         // Validar que el videojuego exista
         videojuegoRepository.findById(videojuegoId)
-                .orElseThrow(() -> new RuntimeException(
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND,
                         "No existe el videojuego con ID: " + videojuegoId
                 ));
 
@@ -609,7 +625,7 @@ public class PartidaService {
     ) {
         // Validar que el equipo exista
         equipoRepository.findById(equipoId)
-                .orElseThrow(() -> new RuntimeException(
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND,
                         "No existe el equipo con ID: " + equipoId
                 ));
 
@@ -639,13 +655,13 @@ public class PartidaService {
     ) {
         // Validar que el equipo exista
         equipoRepository.findById(equipoId)
-                .orElseThrow(() -> new RuntimeException(
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND,
                         "No existe el equipo con ID: " + equipoId
                 ));
 
         // Validar que el videojuego exista
         videojuegoRepository.findById(videojuegoId)
-                .orElseThrow(() -> new RuntimeException(
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND,
                         "No existe el videojuego con ID: " + videojuegoId
                 ));
 
@@ -675,7 +691,7 @@ public class PartidaService {
     ) {
         // Validar que el videojuego exista
         videojuegoRepository.findById(videojuegoId)
-                .orElseThrow(() -> new RuntimeException(
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND,
                         "No existe el videojuego con ID: " + videojuegoId
                 ));
 

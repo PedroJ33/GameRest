@@ -9,24 +9,38 @@ import com.example.gamerest.service.JwtService;
 import com.example.gamerest.dto.LoginResponse;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.List;
+import org.bson.Document;
+import org.bson.types.ObjectId;
+import org.springframework.data.mongodb.core.MongoTemplate;
 
 @Service
 public class JugadorService {
 
     private final JugadorRepository jugadorRepository;
     private final JwtService jwtService;
+    private final LogroService logroService;
+    private final MongoTemplate mongoTemplate;
     private final BCryptPasswordEncoder passwordEncoder =
             new BCryptPasswordEncoder();
 
     public JugadorService(
             JugadorRepository jugadorRepository,
-            JwtService jwtService) {
+            JwtService jwtService,
+            LogroService logroService,
+            MongoTemplate mongoTemplate) {
 
         this.jugadorRepository = jugadorRepository;
         this.jwtService = jwtService;
+        this.logroService = logroService;
+        this.mongoTemplate = mongoTemplate;
     }
 
     // Registrar un jugador
@@ -34,12 +48,12 @@ public class JugadorService {
 
         // Validar alias duplicado
         if (jugadorRepository.existsByAliasIgnoreCase(request.getAlias())) {
-            throw new RuntimeException("El alias ya está registrado");
+            throw new ResponseStatusException(CONFLICT, "El alias ya está registrado");
         }
 
         // Validar correo duplicado
         if (jugadorRepository.existsByCorreoIgnoreCase(request.getCorreo())) {
-            throw new RuntimeException("El correo ya está registrado");
+            throw new ResponseStatusException(CONFLICT, "El correo ya está registrado");
         }
 
         // Crear jugador
@@ -85,7 +99,7 @@ public class JugadorService {
     }
 
     // Convertir entidad a DTO de respuesta
-    private JugadorResponse convertirAResponse(Jugador jugador) {
+    JugadorResponse convertirAResponse(Jugador jugador) {
 
         return new JugadorResponse(
                 jugador.getId(),
@@ -106,7 +120,7 @@ public class JugadorService {
 
         Jugador jugador = jugadorRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Jugador no encontrado"));
+                        new ResponseStatusException(NOT_FOUND, "Jugador no encontrado"));
 
         return convertirAResponse(jugador);
     }
@@ -177,18 +191,18 @@ public class JugadorService {
 
         Jugador jugador = jugadorRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Jugador no encontrado"));
+                        new ResponseStatusException(NOT_FOUND, "Jugador no encontrado"));
 
         // Validar alias si fue cambiado
         if (!jugador.getAlias().equalsIgnoreCase(request.getAlias())
                 && jugadorRepository.existsByAliasIgnoreCase(request.getAlias())) {
-            throw new RuntimeException("El alias ya está registrado");
+            throw new ResponseStatusException(CONFLICT, "El alias ya está registrado");
         }
 
         // Validar correo si fue cambiado
         if (!jugador.getCorreo().equalsIgnoreCase(request.getCorreo())
                 && jugadorRepository.existsByCorreoIgnoreCase(request.getCorreo())) {
-            throw new RuntimeException("El correo ya está registrado");
+            throw new ResponseStatusException(CONFLICT, "El correo ya está registrado");
         }
 
         // Actualizar contraseña solamente si se proporciona
@@ -223,13 +237,13 @@ public class JugadorService {
         Jugador jugador = jugadorRepository
                 .findByCorreoIgnoreCase(request.getCorreo())
                 .orElseThrow(() ->
-                        new RuntimeException("Credenciales incorrectas"));
+                        new ResponseStatusException(UNAUTHORIZED, "Credenciales incorrectas"));
 
         if (!passwordEncoder.matches(
                 request.getPassword(),
                 jugador.getPasswordHash())) {
 
-            throw new RuntimeException("Credenciales incorrectas");
+            throw new ResponseStatusException(UNAUTHORIZED, "Credenciales incorrectas");
         }
 
         // Generar token JWT
@@ -249,73 +263,49 @@ public class JugadorService {
 
 
 
-    // Actualizar estadísticas después de finalizar una partida
+    // Actualiza las estadísticas globales tras una partida finalizada
+    // (RF-09) y evalúa logros (RF-30). Es una sola actualización atómica
+    // sobre estadisticas.*: no relee ni reescribe el documento, así que
+    // no pisa logros ni otros cambios concurrentes. Victoria suma 10 al
+    // puntaje, derrota resta 10 (mínimo 0) y empate no lo cambia; el nivel
+    // sube 1 por cada 100 puntos.
     public void actualizarEstadisticasPartida(
             String jugadorId,
-            boolean victoria,
+            String resultado,
             Double horasJugadas) {
 
-        Jugador jugador = jugadorRepository.findById(jugadorId)
-                .orElseThrow(() ->
-                        new RuntimeException("Jugador no encontrado"));
+        boolean victoria = "VICTORIA".equalsIgnoreCase(resultado);
+        boolean derrota = "DERROTA".equalsIgnoreCase(resultado);
+        int deltaPuntaje = victoria ? 10 : derrota ? -10 : 0;
+        double horas = horasJugadas != null && horasJugadas > 0 ? horasJugadas : 0;
 
-        Jugador.Estadisticas estadisticas =
-                jugador.getEstadisticas();
-
-        if (estadisticas == null) {
-            estadisticas = new Jugador.Estadisticas();
-        }
-
-        // Incrementar partidas jugadas
-        int partidas = estadisticas.getPartidasJugadas() != null
-                ? estadisticas.getPartidasJugadas() : 0;
-
-        estadisticas.setPartidasJugadas(partidas + 1);
-
-        // Actualizar victorias, derrotas y puntaje
-        double puntaje = estadisticas.getPuntajeHabilidad() != null
-                ? estadisticas.getPuntajeHabilidad() : 0.0;
-
-        if (victoria) {
-
-            int victorias = estadisticas.getVictorias() != null
-                    ? estadisticas.getVictorias() : 0;
-
-            estadisticas.setVictorias(victorias + 1);
-            puntaje += 10;
-
-        } else {
-
-            int derrotas = estadisticas.getDerrotas() != null
-                    ? estadisticas.getDerrotas() : 0;
-
-            estadisticas.setDerrotas(derrotas + 1);
-            puntaje = Math.max(0, puntaje - 10);
-        }
-
-        estadisticas.setPuntajeHabilidad(puntaje);
-
-        // Calcular nivel: 1 nivel por cada 100 puntos
-        estadisticas.setNivel(
-                1 + (int) (puntaje / 100)
+        List<Document> pipeline = List.of(
+                new Document("$set", new Document()
+                        .append("estadisticas.partidas_jugadas", sumar("partidas_jugadas", 1))
+                        .append("estadisticas.victorias", sumar("victorias", victoria ? 1 : 0))
+                        .append("estadisticas.derrotas", sumar("derrotas", derrota ? 1 : 0))
+                        .append("estadisticas.horas_jugadas", sumar("horas_jugadas", horas))
+                        .append("estadisticas.puntaje_habilidad", new Document("$max", List.of(
+                                0, sumar("puntaje_habilidad", deltaPuntaje))))),
+                new Document("$set", new Document("estadisticas.nivel",
+                        new Document("$add", List.of(1, new Document("$toInt",
+                                new Document("$floor", new Document("$divide", List.of(
+                                        "$estadisticas.puntaje_habilidad", 100))))))))
         );
 
-        // Acumular horas jugadas
-        double horasActuales = estadisticas.getHorasJugadas() != null
-                ? estadisticas.getHorasJugadas() : 0.0;
-
-        if (horasJugadas != null && horasJugadas > 0) {
-            estadisticas.setHorasJugadas(
-                    horasActuales + horasJugadas
-            );
+        if (mongoTemplate.getCollection("jugadores").updateOne(
+                new Document("_id", new ObjectId(jugadorId)), pipeline
+        ).getMatchedCount() == 0) {
+            throw new ResponseStatusException(NOT_FOUND, "Jugador no encontrado");
         }
 
-        jugador.setEstadisticas(estadisticas);
-
-        jugadorRepository.save(jugador);
+        logroService.evaluarLogros(jugadorId);
     }
 
-
-
+    private Document sumar(String campo, Number incremento) {
+        return new Document("$add", List.of(
+                new Document("$ifNull", List.of("$estadisticas." + campo, 0)),
+                incremento));
+    }
 
 }

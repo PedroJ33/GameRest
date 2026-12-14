@@ -3,6 +3,8 @@ package com.example.gamerest.service;
 import com.example.gamerest.dto.PosicionResponse;
 import com.example.gamerest.dto.TorneoRequest;
 import com.example.gamerest.dto.TorneoResponse;
+import com.example.gamerest.entity.Equipo;
+import com.example.gamerest.entity.Jugador;
 import com.example.gamerest.entity.Partida;
 import com.example.gamerest.entity.Temporada;
 import com.example.gamerest.entity.Torneo;
@@ -50,6 +52,7 @@ public class TorneoService {
     private final PartidaRepository partidaRepository;
     private final MongoTemplate mongoTemplate;
     private final ClasificacionCache clasificacionCache;
+    private final LogroService logroService;
 
     public TorneoService(
             TorneoRepository torneoRepository,
@@ -59,7 +62,8 @@ public class TorneoService {
             TemporadaRepository temporadaRepository,
             PartidaRepository partidaRepository,
             MongoTemplate mongoTemplate,
-            ClasificacionCache clasificacionCache
+            ClasificacionCache clasificacionCache,
+            LogroService logroService
     ) {
         this.torneoRepository = torneoRepository;
         this.videojuegoRepository = videojuegoRepository;
@@ -69,6 +73,7 @@ public class TorneoService {
         this.partidaRepository = partidaRepository;
         this.mongoTemplate = mongoTemplate;
         this.clasificacionCache = clasificacionCache;
+        this.logroService = logroService;
     }
 
     // ---------- CRUD ----------
@@ -333,10 +338,42 @@ public class TorneoService {
             );
         }
 
-        // Pendiente (RF-24): actualizar torneos ganados del jugador o equipo
-        // y evaluar logros cuando existan esas entidades.
+        registrarTorneoGanado(torneo, ganadorId);
 
         return convertirRespuesta(obtenerTorneo(id));
+    }
+
+    // RF-24: suma un torneo ganado y evalúa logros (RF-30). En torneos de
+    // equipos suma al equipo y a sus miembros activos.
+    private void registrarTorneoGanado(Torneo torneo, String ganadorId) {
+
+        List<String> jugadores;
+
+        if (torneo.getTipo() == Torneo.Tipo.EQUIPOS) {
+            mongoTemplate.updateFirst(
+                    Query.query(Criteria.where("_id").is(ganadorId)),
+                    new Update().inc("estadisticas.torneosGanados", 1),
+                    Equipo.class
+            );
+            Equipo equipo = equipoRepository.findById(ganadorId).orElse(null);
+            jugadores = equipo == null ? List.of() : equipo.getMiembros().stream()
+                    .filter(m -> m.getFechaSalida() == null)
+                    .map(Equipo.Miembro::getJugadorId)
+                    .toList();
+        } else {
+            jugadores = List.of(ganadorId);
+        }
+
+        if (jugadores.isEmpty()) {
+            return;
+        }
+
+        mongoTemplate.updateMulti(
+                Query.query(Criteria.where("_id").in(jugadores)),
+                new Update().inc("estadisticas.torneosGanados", 1),
+                Jugador.class
+        );
+        jugadores.forEach(logroService::evaluarLogros);
     }
 
     // El campeón no lo decide el cliente: en eliminación directa es el
@@ -509,7 +546,7 @@ public class TorneoService {
         // El arrayFilter exige que el enfrentamiento siga sin ganador, así
         // dos registros simultáneos no se pisan.
         Update update = new Update()
-                .set("fases.$[f].enfrentamientos.$[e].ganador_id", ganadorId)
+                .set("fases.$[f].enfrentamientos.$[e].ganadorId", ganadorId)
                 .filterArray(Criteria.where("f.orden").is(orden))
                 .filterArray(Criteria.where("e.numero").is(numero)
                         .and("e.ganador_id").is(null));
@@ -582,8 +619,8 @@ public class TorneoService {
         // Los arrayFilters exigen que el enfrentamiento siga sin ganador ni
         // partida, así dos asociaciones simultáneas no se pisan.
         Update update = new Update()
-                .set("fases.$[f].enfrentamientos.$[e].ganador_id", ganadorId)
-                .set("fases.$[f].enfrentamientos.$[e].partida_id", partidaId)
+                .set("fases.$[f].enfrentamientos.$[e].ganadorId", ganadorId)
+                .set("fases.$[f].enfrentamientos.$[e].partidaId", partidaId)
                 .filterArray(Criteria.where("f.orden").is(orden))
                 .filterArray(Criteria.where("e.numero").is(numero)
                         .and("e.ganador_id").is(null));

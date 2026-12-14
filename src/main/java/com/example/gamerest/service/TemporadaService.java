@@ -5,6 +5,9 @@ import com.example.gamerest.dto.TemporadaRequest;
 import com.example.gamerest.dto.TemporadaResponse;
 import com.example.gamerest.entity.Temporada;
 import com.example.gamerest.repository.TemporadaRepository;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 import org.springframework.stereotype.Service;
 
@@ -50,7 +53,7 @@ public class TemporadaService {
                         .isEmpty();
 
         if (existeTemporadaActiva) {
-            throw new IllegalArgumentException(
+            throw new ResponseStatusException(CONFLICT,
                     "Ya existe una temporada activa"
             );
         }
@@ -79,7 +82,7 @@ public class TemporadaService {
     public TemporadaResponse buscarPorId(String id) {
 
         Temporada temporada = temporadaRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND,
                         "No se encontró la temporada con ID: " + id
                 ));
 
@@ -100,7 +103,7 @@ public class TemporadaService {
     public TemporadaResponse cerrarTemporada(String id) {
 
         Temporada temporada = temporadaRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND,
                         "No se encontró la temporada con ID: " + id
                 ));
 

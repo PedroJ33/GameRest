@@ -10,6 +10,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Locale;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.BAD_GATEWAY;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @Service
 public class SteamService {
@@ -51,17 +54,17 @@ public class SteamService {
             );
 
             if (!resultado.path("success").asBoolean(false)) {
-                throw new IllegalArgumentException(
+                throw new ResponseStatusException(NOT_FOUND,
                         "Steam no encontró información para el videojuego"
                 );
             }
 
             return resultado.path("data");
 
-        } catch (IllegalArgumentException e) {
+        } catch (ResponseStatusException e) {
             throw e;
         } catch (Exception e) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(BAD_GATEWAY,
                     "No fue posible procesar la respuesta de Steam", e
             );
         }

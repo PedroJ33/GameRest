@@ -9,6 +9,7 @@ import lombok.Setter;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
+import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import jakarta.validation.constraints.NotBlank;
 
@@ -35,7 +36,8 @@ public class Equipo {
     @NotBlank(message = "El país es obligatorio")
     private String pais;
 
-    @Field("capitan_id")
+    // Referencia a jugadores._id
+    @Field(value = "capitan_id", targetType = FieldType.OBJECT_ID)
     private String capitanId;
 
     @Field("fecha_creacion")
@@ -45,19 +47,51 @@ public class Equipo {
 
     private Estadisticas estadisticas = new Estadisticas();
 
+    // Solicitudes de ingreso (RF-33)
+    private List<Solicitud> solicitudes = new ArrayList<>();
+
     @Getter
     @Setter
     @NoArgsConstructor
     @AllArgsConstructor
     public static class Miembro {
 
+        // Referencia a jugadores._id
+        @Field(value = "jugador_id", targetType = FieldType.OBJECT_ID)
         private String jugadorId;
 
         private String rol;
 
+        @Field("fecha_ingreso")
         private LocalDateTime fechaIngreso;
 
+        @Field("fecha_salida")
         private LocalDateTime fechaSalida;
+    }
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class Solicitud {
+
+        // Referencia a jugadores._id del solicitante
+        @Field(value = "jugador_id", targetType = FieldType.OBJECT_ID)
+        private String jugadorId;
+
+        private Estado estado;
+
+        @Field("fecha_solicitud")
+        private LocalDateTime fechaSolicitud;
+
+        @Field("fecha_respuesta")
+        private LocalDateTime fechaRespuesta;
+
+        public enum Estado {
+            PENDIENTE,
+            ACEPTADA,
+            RECHAZADA
+        }
     }
 
     @Getter
@@ -66,12 +100,14 @@ public class Equipo {
     @AllArgsConstructor
     public static class Estadisticas {
 
+        @Field("partidas_jugadas")
         private Integer partidasJugadas = 0;
 
         private Integer victorias = 0;
 
         private Integer derrotas = 0;
 
+        @Field("torneos_ganados")
         private Integer torneosGanados = 0;
     }
 }

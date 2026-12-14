@@ -1,6 +1,8 @@
 package com.example.gamerest.service;
 
 import com.example.gamerest.dto.TorneoRequest;
+import com.example.gamerest.entity.Equipo;
+import com.example.gamerest.entity.Jugador;
 import com.example.gamerest.entity.Partida;
 import com.example.gamerest.entity.Temporada;
 import com.example.gamerest.entity.Torneo;
@@ -41,9 +43,10 @@ class TorneoServiceTest {
     private final PartidaRepository partidaRepository = mock(PartidaRepository.class);
     private final MongoTemplate mongoTemplate = mock(MongoTemplate.class);
     private final ClasificacionCache cache = mock(ClasificacionCache.class);
+    private final LogroService logroService = mock(LogroService.class);
     private final TorneoService service = new TorneoService(
             torneoRepository, videojuegoRepository, jugadorRepository, equipoRepository,
-            temporadaRepository, partidaRepository, mongoTemplate, cache);
+            temporadaRepository, partidaRepository, mongoTemplate, cache, logroService);
 
     private TorneoRequest request() {
         TorneoRequest r = new TorneoRequest();
@@ -472,6 +475,49 @@ class TorneoServiceTest {
 
         service.finalizar("x", "j1");
         verify(mongoTemplate).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    @Test
+    void finalizarIndividualSumaTorneoYEvaluaLogrosDelGanador() {
+        Torneo t = enCurso(Torneo.Formato.LIGA, List.of(
+                new Torneo.Fase("J1", 1, List.of(
+                        new Torneo.Enfrentamiento(1, "j1", "j2", "j1")))));
+        t.setTipo(Torneo.Tipo.INDIVIDUAL);
+        t.setInscritos(new ArrayList<>(List.of("j1", "j2")));
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(t));
+        when(mongoTemplate.updateFirst(any(), any(), eq(Torneo.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+
+        service.finalizar("x", "j1");
+
+        verify(mongoTemplate).updateMulti(any(), any(), eq(Jugador.class));
+        verify(logroService).evaluarLogros("j1");
+        verify(logroService, never()).evaluarLogros("j2");
+    }
+
+    @Test
+    void finalizarDeEquiposSumaAlEquipoYASusMiembrosActivos() {
+        Torneo t = enCurso(Torneo.Formato.LIGA, List.of(
+                new Torneo.Fase("J1", 1, List.of(
+                        new Torneo.Enfrentamiento(1, "e1", "e2", "e1")))));
+        t.setTipo(Torneo.Tipo.EQUIPOS);
+        t.setInscritos(new ArrayList<>(List.of("e1", "e2")));
+        Equipo e = new Equipo();
+        e.setMiembros(List.of(
+                new Equipo.Miembro("j1", "Capitan", null, null),
+                new Equipo.Miembro("j2", "Jugador", null, null),
+                new Equipo.Miembro("j3", "Jugador", null, java.time.LocalDateTime.now())));
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(t));
+        when(equipoRepository.findById("e1")).thenReturn(Optional.of(e));
+        when(mongoTemplate.updateFirst(any(), any(), eq(Torneo.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+
+        service.finalizar("x", "e1");
+
+        verify(mongoTemplate).updateFirst(any(), any(), eq(Equipo.class));
+        verify(logroService).evaluarLogros("j1");
+        verify(logroService).evaluarLogros("j2");
+        verify(logroService, never()).evaluarLogros("j3");
     }
 
     @Test
