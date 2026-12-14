@@ -89,12 +89,17 @@ class MapeoDocumentosTest {
         e.setCapitanId(A);
         e.setMiembros(List.of(new Equipo.Miembro(A, "Capitan", LocalDateTime.now(), null)));
         e.setEstadisticas(new Equipo.Estadisticas(40, 28, 12, 3));
+        e.setSolicitudes(List.of(new Equipo.Solicitud(
+                B, Equipo.Solicitud.Estado.PENDIENTE, LocalDateTime.now(), null)));
 
         Document d = escribir(e);
 
         assertEquals(OID_A, d.get("capitan_id"));
         assertEquals(OID_A, primero(d, "miembros").get("jugador_id"));
         assertInstanceOf(java.util.Date.class, primero(d, "miembros").get("fecha_ingreso"));
+        assertEquals(OID_B, primero(d, "solicitudes").get("jugador_id"));
+        assertEquals("PENDIENTE", primero(d, "solicitudes").get("estado"));
+        assertInstanceOf(java.util.Date.class, primero(d, "solicitudes").get("fecha_solicitud"));
         assertEquals(Map.of(
                 "partidas_jugadas", 40, "victorias", 28, "derrotas", 12, "torneos_ganados", 3
         ), sub(d, "estadisticas"));

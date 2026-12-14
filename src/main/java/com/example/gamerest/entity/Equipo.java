@@ -47,6 +47,9 @@ public class Equipo {
 
     private Estadisticas estadisticas = new Estadisticas();
 
+    // Solicitudes de ingreso (RF-33)
+    private List<Solicitud> solicitudes = new ArrayList<>();
+
     @Getter
     @Setter
     @NoArgsConstructor
@@ -64,6 +67,31 @@ public class Equipo {
 
         @Field("fecha_salida")
         private LocalDateTime fechaSalida;
+    }
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class Solicitud {
+
+        // Referencia a jugadores._id del solicitante
+        @Field(value = "jugador_id", targetType = FieldType.OBJECT_ID)
+        private String jugadorId;
+
+        private Estado estado;
+
+        @Field("fecha_solicitud")
+        private LocalDateTime fechaSolicitud;
+
+        @Field("fecha_respuesta")
+        private LocalDateTime fechaRespuesta;
+
+        public enum Estado {
+            PENDIENTE,
+            ACEPTADA,
+            RECHAZADA
+        }
     }
 
     @Getter

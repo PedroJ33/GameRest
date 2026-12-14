@@ -13,6 +13,10 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -24,13 +28,16 @@ public class EquipoService {
 
     private final EquipoRepository equipoRepository;
     private final JugadorRepository jugadorRepository;
+    private final MongoTemplate mongoTemplate;
 
     public EquipoService(
             EquipoRepository equipoRepository,
-            JugadorRepository jugadorRepository
+            JugadorRepository jugadorRepository,
+            MongoTemplate mongoTemplate
     ) {
         this.equipoRepository = equipoRepository;
         this.jugadorRepository = jugadorRepository;
+        this.mongoTemplate = mongoTemplate;
     }
 
     // Crear equipo
@@ -214,11 +221,26 @@ public class EquipoService {
                 null
         );
 
-        equipo.getMiembros().add(nuevoMiembro);
+        // $push con el filtro dentro de la escritura: no reescribe el
+        // documento (no pisa cambios simultáneos) y dos altas del mismo
+        // jugador no pasan las dos.
+        if (mongoTemplate.updateFirst(
+                Query.query(Criteria.where("_id").is(equipoId)
+                        .and("miembros").not().elemMatch(
+                                Criteria.where("jugadorId").is(request.jugadorId())
+                                        .and("fechaSalida").is(null))),
+                new Update().push("miembros", nuevoMiembro),
+                Equipo.class
+        ).getMatchedCount() == 0) {
+            throw new IllegalArgumentException(
+                    "El jugador ya pertenece a este equipo"
+            );
+        }
 
-        Equipo actualizado = equipoRepository.save(equipo);
-
-        return convertirResponse(actualizado);
+        return convertirResponse(equipoRepository.findById(equipoId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND,
+                        "No se encontró el equipo"
+                )));
     }
 
     // Retirar integrante de un equipo

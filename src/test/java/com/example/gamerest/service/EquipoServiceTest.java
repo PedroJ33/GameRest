@@ -26,7 +26,8 @@ class EquipoServiceTest {
 
     private final EquipoRepository equipoRepository = mock(EquipoRepository.class);
     private final JugadorRepository jugadorRepository = mock(JugadorRepository.class);
-    private final EquipoService service = new EquipoService(equipoRepository, jugadorRepository);
+    private final EquipoService service = new EquipoService(equipoRepository, jugadorRepository,
+            org.mockito.Mockito.mock(org.springframework.data.mongodb.core.MongoTemplate.class));
 
     private Equipo equipo() {
         Equipo e = new Equipo();

@@ -99,7 +99,7 @@ public class JugadorService {
     }
 
     // Convertir entidad a DTO de respuesta
-    private JugadorResponse convertirAResponse(Jugador jugador) {
+    JugadorResponse convertirAResponse(Jugador jugador) {
 
         return new JugadorResponse(
                 jugador.getId(),
