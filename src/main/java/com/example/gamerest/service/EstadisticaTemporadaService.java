@@ -3,7 +3,11 @@ package com.example.gamerest.service;
 
 import com.example.gamerest.entity.EstadisticaTemporada;
 import com.example.gamerest.entity.Temporada;
+import com.example.gamerest.entity.Jugador;
+import com.example.gamerest.entity.Partida;
 import com.example.gamerest.repository.EstadisticaTemporadaRepository;
+import com.example.gamerest.repository.JugadorRepository;
+import com.example.gamerest.repository.PartidaRepository;
 import com.example.gamerest.repository.TemporadaRepository;
 import com.example.gamerest.dto.EstadisticaTemporadaResponse;
 import org.springframework.web.server.ResponseStatusException;
@@ -11,32 +15,43 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 import org.springframework.stereotype.Service;
 
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class EstadisticaTemporadaService {
 
     private final EstadisticaTemporadaRepository estadisticaRepository;
     private final TemporadaRepository temporadaRepository;
+    private final PartidaRepository partidaRepository;
+    private final JugadorRepository jugadorRepository;
 
     public EstadisticaTemporadaService(
             EstadisticaTemporadaRepository estadisticaRepository,
-            TemporadaRepository temporadaRepository
+            TemporadaRepository temporadaRepository,
+            PartidaRepository partidaRepository,
+            JugadorRepository jugadorRepository
     ) {
         this.estadisticaRepository = estadisticaRepository;
         this.temporadaRepository = temporadaRepository;
+        this.partidaRepository = partidaRepository;
+        this.jugadorRepository = jugadorRepository;
     }
 
-    // Registrar el resultado de una partida en las estadísticas de temporada
+    // RF-27: suma una partida finalizada a las estadísticas de la temporada
+    // (por jugador y videojuego). El empate cuenta como partida jugada, pero
+    // no como victoria ni derrota. Solo las métricas numéricas entran al promedio.
     public EstadisticaTemporada registrarResultadoPartida(
             String temporadaId,
             String jugadorId,
             String videojuegoId,
-            boolean victoria,
+            String resultadoIndividual,
             Double puntajeHabilidad,
-            Map<String, Double> metricas
+            Map<String, Object> metricas
     ) {
 
         Temporada temporada = temporadaRepository.findById(temporadaId)
@@ -49,6 +64,61 @@ public class EstadisticaTemporadaService {
                     "No se pueden registrar estadísticas en una temporada finalizada"
             );
         }
+
+        return acumular(temporadaId, jugadorId, videojuegoId,
+                resultadoIndividual, puntajeHabilidad, metricas);
+    }
+
+    // Rellena las estadísticas que faltan a partir de las partidas
+    // finalizadas (cargas anteriores a RF-27). No toca los registros que ya
+    // existen, así que es seguro repetirlo. Devuelve cuántos registros creó.
+    public int rellenarFaltantes() {
+
+        Set<String> existentes = new HashSet<>();
+        for (EstadisticaTemporada e : estadisticaRepository.findAll()) {
+            existentes.add(clave(e.getTemporadaId(), e.getJugadorId(), e.getVideojuegoId()));
+        }
+
+        Map<String, Double> puntajes = new HashMap<>();
+        for (Jugador j : jugadorRepository.findAll()) {
+            if (j.getEstadisticas() != null) {
+                puntajes.put(j.getId(), j.getEstadisticas().getPuntajeHabilidad());
+            }
+        }
+
+        List<Partida> partidas = partidaRepository
+                .findByEstado(Partida.EstadoPartida.FINALIZADA).stream()
+                .filter(p -> p.getTemporadaId() != null)
+                .sorted(Comparator.comparing(Partida::getFecha))
+                .toList();
+
+        Set<String> creados = new HashSet<>();
+        for (Partida partida : partidas) {
+            for (Partida.Participante p : partida.getParticipantes()) {
+                String clave = clave(partida.getTemporadaId(), p.getJugadorId(), partida.getVideojuegoId());
+                if (existentes.contains(clave)) {
+                    continue;
+                }
+                acumular(partida.getTemporadaId(), p.getJugadorId(), partida.getVideojuegoId(),
+                        p.getResultadoIndividual(), puntajes.get(p.getJugadorId()), p.getMetricas());
+                creados.add(clave);
+            }
+        }
+        return creados.size();
+    }
+
+    private static String clave(String temporadaId, String jugadorId, String videojuegoId) {
+        return temporadaId + "|" + jugadorId + "|" + videojuegoId;
+    }
+
+    private EstadisticaTemporada acumular(
+            String temporadaId,
+            String jugadorId,
+            String videojuegoId,
+            String resultadoIndividual,
+            Double puntajeHabilidad,
+            Map<String, Object> metricas
+    ) {
 
         EstadisticaTemporada estadistica =
                 estadisticaRepository
@@ -70,9 +140,9 @@ public class EstadisticaTemporadaService {
 
         estadistica.setPartidasJugadas(partidasAnteriores + 1);
 
-        if (victoria) {
+        if ("VICTORIA".equalsIgnoreCase(resultadoIndividual)) {
             estadistica.setVictorias(estadistica.getVictorias() + 1);
-        } else {
+        } else if ("DERROTA".equalsIgnoreCase(resultadoIndividual)) {
             estadistica.setDerrotas(estadistica.getDerrotas() + 1);
         }
 
@@ -99,12 +169,13 @@ public class EstadisticaTemporadaService {
                 promedios = new HashMap<>();
             }
 
-            for (Map.Entry<String, Double> entrada : metricas.entrySet()) {
+            for (Map.Entry<String, Object> entrada : metricas.entrySet()) {
 
                 String nombre = entrada.getKey();
-                Double valor = entrada.getValue();
 
-                if (nombre != null && valor != null) {
+                if (nombre != null && entrada.getValue() instanceof Number numero) {
+
+                    double valor = numero.doubleValue();
 
                     double promedioAnterior =
                             promedios.getOrDefault(nombre, 0.0);

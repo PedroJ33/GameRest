@@ -44,6 +44,7 @@ public class PartidaService {
     private final EquipoRepository equipoRepository;
     private final TorneoRepository torneoRepository;
     private final JugadorService jugadorService;
+    private final EstadisticaTemporadaService estadisticaTemporadaService;
 
     public PartidaService(
             PartidaRepository partidaRepository,
@@ -52,7 +53,8 @@ public class PartidaService {
             TemporadaRepository temporadaRepository,
             EquipoRepository equipoRepository,
             TorneoRepository torneoRepository,
-            JugadorService jugadorService
+            JugadorService jugadorService,
+            EstadisticaTemporadaService estadisticaTemporadaService
     ) {
         this.partidaRepository = partidaRepository;
         this.videojuegoRepository = videojuegoRepository;
@@ -61,6 +63,7 @@ public class PartidaService {
         this.equipoRepository = equipoRepository;
         this.torneoRepository = torneoRepository;
         this.jugadorService = jugadorService;
+        this.estadisticaTemporadaService = estadisticaTemporadaService;
     }
 
 
@@ -423,6 +426,15 @@ public class PartidaService {
             for (Partida.Participante p : partidaGuardada.getParticipantes()) {
                 jugadorService.actualizarEstadisticasPartida(
                         p.getJugadorId(), p.getResultadoIndividual(), horas);
+
+                // RF-27: el puntaje de habilidad ya incluye esta partida
+                Double puntaje = jugadorRepository.findById(p.getJugadorId())
+                        .map(j -> j.getEstadisticas().getPuntajeHabilidad())
+                        .orElse(null);
+                estadisticaTemporadaService.registrarResultadoPartida(
+                        partidaGuardada.getTemporadaId(), p.getJugadorId(),
+                        partidaGuardada.getVideojuegoId(),
+                        p.getResultadoIndividual(), puntaje, p.getMetricas());
             }
         }
 

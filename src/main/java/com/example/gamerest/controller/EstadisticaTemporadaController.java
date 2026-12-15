@@ -7,6 +7,7 @@ import com.example.gamerest.service.EstadisticaTemporadaService;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/estadisticas-temporada")
@@ -34,5 +35,12 @@ public class EstadisticaTemporadaController {
             @PathVariable String jugadorId
     ) {
         return estadisticaService.listarPorJugador(jugadorId);
+    }
+
+    // Rellena las estadísticas que falten a partir de las partidas
+    // finalizadas; no modifica las que ya existen (requiere sesión)
+    @PostMapping("/rellenar")
+    public Map<String, Integer> rellenar() {
+        return Map.of("registrosCreados", estadisticaService.rellenarFaltantes());
     }
 }
