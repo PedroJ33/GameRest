@@ -46,7 +46,8 @@ class TorneoServiceTest {
     private final LogroService logroService = mock(LogroService.class);
     private final TorneoService service = new TorneoService(
             torneoRepository, videojuegoRepository, jugadorRepository, equipoRepository,
-            temporadaRepository, partidaRepository, mongoTemplate, cache, logroService);
+            temporadaRepository, partidaRepository, mongoTemplate, cache, logroService,
+            mock(ReporteCache.class));
 
     private TorneoRequest request() {
         TorneoRequest r = new TorneoRequest();
@@ -414,9 +415,36 @@ class TorneoServiceTest {
         assertEquals(1, tabla.get(2).perdidos());
     }
 
+    // RF-23 / DEF-08: el empate (partida sin ganador) da 1 punto y se cuenta
+    @Test
+    void clasificacionPuntuaEmpatesYDesempataPorDiferencia() {
+        Torneo t = torneo(Torneo.Estado.EN_CURSO, List.of("a", "b", "c"));
+        t.setFormato(Torneo.Formato.LIGA);
+        Torneo.Enfrentamiento empate = new Torneo.Enfrentamiento(1, "a", "b", null, "p1");
+        Torneo.Fase f = new Torneo.Fase("J1", 1, new ArrayList<>(List.of(
+                empate,
+                new Torneo.Enfrentamiento(2, "a", "c", "a"),
+                new Torneo.Enfrentamiento(3, "b", "c", "c"))));
+        t.setFases(new ArrayList<>(List.of(f)));
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(t));
+        when(cache.leer("x")).thenReturn(Optional.empty());
+
+        var tabla = service.clasificacion("x");
+
+        // a: 1G 1E = 4 pts, +1 | c: 1G 1P = 3 pts, 0 | b: 1E 1P = 1 pt, -1
+        assertEquals(List.of("a", "c", "b"),
+                tabla.stream().map(p -> p.participanteId()).toList());
+        assertEquals(4, tabla.get(0).puntos());
+        assertEquals(1, tabla.get(0).empatados());
+        assertEquals(1, tabla.get(0).diferencia());
+        assertEquals(-1, tabla.get(2).diferencia());
+        assertEquals(1, tabla.get(2).puntos());
+        assertEquals(2, tabla.get(2).jugados());
+    }
+
     @Test
     void clasificacionUsaRedisSiHayCopia() {
-        var copia = List.of(new com.example.gamerest.dto.PosicionResponse(1, "a", 0, 0, 0, 0));
+        var copia = List.of(new com.example.gamerest.dto.PosicionResponse(1, "a", 0, 0, 0, 0, 0, 0));
         when(cache.leer("x")).thenReturn(Optional.of(copia));
 
         assertEquals(copia, service.clasificacion("x"));
@@ -719,10 +747,28 @@ class TorneoServiceTest {
 
     @Test
     void asociarPartidaExigeUnUnicoGanador() {
-        torneoConPartida();
+        torneoConPartida().setFormato(Torneo.Formato.ELIMINACION_DIRECTA);
         duelo("EMPATE", "EMPATE");
 
         assertEquals(409, asociarYObtenerEstado());
+    }
+
+    // DEF-08: en liga una partida empatada decide el enfrentamiento sin ganador
+    @Test
+    void asociarPartidaEmpatadaEnLigaGuardaLaPartidaSinGanador() {
+        torneoConPartida();
+        duelo("EMPATE", "EMPATE");
+        when(mongoTemplate.updateFirst(any(), any(), eq(Torneo.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+
+        service.asociarPartida("x", 1, 1, "p1");
+
+        var captor = org.mockito.ArgumentCaptor.forClass(
+                org.springframework.data.mongodb.core.query.Update.class);
+        verify(mongoTemplate).updateFirst(any(), captor.capture(), eq(Torneo.class));
+        var set = captor.getValue().getUpdateObject().get("$set").toString();
+        org.junit.jupiter.api.Assertions.assertTrue(set.contains("partidaId"));
+        org.junit.jupiter.api.Assertions.assertFalse(set.contains("ganadorId"));
     }
 
     @Test
@@ -744,5 +790,95 @@ class TorneoServiceTest {
         t.setEstado(Torneo.Estado.FINALIZADO);
 
         assertEquals(409, asociarYObtenerEstado());
+    }
+
+    // ---- D-05: campeón calculado y asociación automática ----
+
+    @Test
+    void finalizarSinGanadorEnEliminacionTomaAlGanadorDeLaFinal() {
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(eliminacionConFinal("j2")));
+        when(mongoTemplate.updateFirst(any(), any(), eq(Torneo.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+
+        service.finalizar("x", null);
+
+        verify(mongoTemplate).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    @Test
+    void finalizarSinGanadorEnEliminacionExigeLaFinalJugada() {
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(eliminacionConFinal(null)));
+
+        assertEquals(409, assertThrows(ResponseStatusException.class,
+                () -> service.finalizar("x", "")).getStatusCode().value());
+        verify(mongoTemplate, never()).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    @Test
+    void finalizarSinGanadorEnLigaTomaAlLider() {
+        Torneo t = enCurso(Torneo.Formato.LIGA, List.of(
+                new Torneo.Fase("J1", 1, List.of(
+                        new Torneo.Enfrentamiento(1, "j1", "j2", "j1")))));
+        t.setInscritos(new ArrayList<>(List.of("j1", "j2")));
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(t));
+        when(mongoTemplate.updateFirst(any(), any(), eq(Torneo.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+
+        service.finalizar("x", null);
+
+        verify(mongoTemplate).updateFirst(any(), any(), eq(Torneo.class));
+        verify(logroService).evaluarLogros("j1");
+    }
+
+    @Test
+    void finalizarSinGanadorEnLigaPideGanadorSiNoHayUnicoLider() {
+        Torneo t = enCurso(Torneo.Formato.LIGA, List.of());
+        t.setInscritos(new ArrayList<>(List.of("j1", "j2")));
+        when(torneoRepository.findById("x")).thenReturn(Optional.of(t));
+
+        assertEquals(409, assertThrows(ResponseStatusException.class,
+                () -> service.finalizar("x", null)).getStatusCode().value());
+        verify(mongoTemplate, never()).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    @Test
+    void partidaDeTorneoSeAsociaSolaAlEnfrentamientoPendiente() {
+        torneoConPartida();
+        Partida d = duelo("DERROTA", "VICTORIA");
+        d.setId("p1");
+        when(mongoTemplate.updateFirst(any(), any(), eq(Torneo.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+
+        assertEquals(true, service.asociarPartidaSiCorresponde(d));
+        verify(cache).invalidar("x");
+    }
+
+    @Test
+    void partidaSinEnfrentamientoQueCoincidaNoSeAsocia() {
+        torneoConPartida();
+        Partida d = partida(participante("c", null, "VICTORIA"), participante("d", null, "DERROTA"));
+        d.setId("p1");
+
+        assertEquals(false, service.asociarPartidaSiCorresponde(d));
+        verify(mongoTemplate, never()).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    @Test
+    void partidaEmpatadaEnEliminacionNoSeAsociaPeroNoFalla() {
+        torneoConPartida().setFormato(Torneo.Formato.ELIMINACION_DIRECTA);
+        Partida d = duelo("EMPATE", "EMPATE");
+        d.setId("p1");
+
+        assertEquals(false, service.asociarPartidaSiCorresponde(d));
+        verify(mongoTemplate, never()).updateFirst(any(), any(), eq(Torneo.class));
+    }
+
+    @Test
+    void partidaSinTorneoNoSeAsocia() {
+        Partida d = new Partida();
+        d.setEstado(Partida.EstadoPartida.FINALIZADA);
+
+        assertEquals(false, service.asociarPartidaSiCorresponde(d));
+        verify(torneoRepository, never()).findById(any());
     }
 }

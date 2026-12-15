@@ -9,6 +9,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import jakarta.validation.Valid;
@@ -26,6 +27,7 @@ public class PartidaController {
 
     // Registrar una partida
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     public PartidaResponse crearPartida(
             @Valid @RequestBody PartidaRequest request
     ) {

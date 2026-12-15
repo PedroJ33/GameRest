@@ -8,6 +8,7 @@ import com.example.gamerest.entity.Videojuego;
 import com.example.gamerest.repository.JugadorRepository;
 import com.example.gamerest.repository.PartidaRepository;
 import com.example.gamerest.repository.VideojuegoRepository;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import com.example.gamerest.repository.EquipoRepository;
 import com.example.gamerest.entity.Equipo;
@@ -44,6 +45,9 @@ public class PartidaService {
     private final EquipoRepository equipoRepository;
     private final TorneoRepository torneoRepository;
     private final JugadorService jugadorService;
+    private final EstadisticaTemporadaService estadisticaTemporadaService;
+    private final TorneoService torneoService;
+    private final EquipoService equipoService;
 
     public PartidaService(
             PartidaRepository partidaRepository,
@@ -52,7 +56,10 @@ public class PartidaService {
             TemporadaRepository temporadaRepository,
             EquipoRepository equipoRepository,
             TorneoRepository torneoRepository,
-            JugadorService jugadorService
+            JugadorService jugadorService,
+            EstadisticaTemporadaService estadisticaTemporadaService,
+            TorneoService torneoService,
+            EquipoService equipoService
     ) {
         this.partidaRepository = partidaRepository;
         this.videojuegoRepository = videojuegoRepository;
@@ -61,6 +68,9 @@ public class PartidaService {
         this.equipoRepository = equipoRepository;
         this.torneoRepository = torneoRepository;
         this.jugadorService = jugadorService;
+        this.estadisticaTemporadaService = estadisticaTemporadaService;
+        this.torneoService = torneoService;
+        this.equipoService = equipoService;
     }
 
 
@@ -423,6 +433,42 @@ public class PartidaService {
             for (Partida.Participante p : partidaGuardada.getParticipantes()) {
                 jugadorService.actualizarEstadisticasPartida(
                         p.getJugadorId(), p.getResultadoIndividual(), horas);
+
+                // RF-27: el puntaje de habilidad ya incluye esta partida
+                Double puntaje = jugadorRepository.findById(p.getJugadorId())
+                        .map(j -> j.getEstadisticas().getPuntajeHabilidad())
+                        .orElse(null);
+                estadisticaTemporadaService.registrarResultadoPartida(
+                        partidaGuardada.getTemporadaId(), p.getJugadorId(),
+                        partidaGuardada.getVideojuegoId(),
+                        p.getResultadoIndividual(), puntaje, p.getMetricas());
+            }
+
+            // RF-15: estadísticas de cada equipo que jugó, una vez por partida
+            Map<String, List<String>> resultadosPorEquipo = new java.util.LinkedHashMap<>();
+            for (Partida.Participante p : partidaGuardada.getParticipantes()) {
+                if (p.getEquipoId() != null) {
+                    resultadosPorEquipo
+                            .computeIfAbsent(p.getEquipoId(), k -> new java.util.ArrayList<>())
+                            .add(p.getResultadoIndividual());
+                }
+            }
+            resultadosPorEquipo.forEach((equipoId, resultados) -> equipoService.registrarPartida(
+                    equipoId,
+                    resultados.stream().anyMatch("VICTORIA"::equalsIgnoreCase),
+                    resultados.stream().anyMatch("DERROTA"::equalsIgnoreCase)));
+
+            // D-05: si es de un torneo, decide el enfrentamiento que le toca
+            if (partidaGuardada.getTorneoId() != null) {
+                try {
+                    torneoService.asociarPartidaSiCorresponde(partidaGuardada);
+                } catch (RuntimeException e) {
+                    // La partida ya está guardada: un fallo aquí no la invalida
+                    // y puede asociarse a mano desde el torneo.
+                    LoggerFactory.getLogger(PartidaService.class).warn(
+                            "No se pudo asociar la partida {} al torneo: {}",
+                            partidaGuardada.getId(), e.toString());
+                }
             }
         }
 

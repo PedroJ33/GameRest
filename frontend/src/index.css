@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink-950: #07060d;
+  --color-ink-900: #0e0c18;
+  --color-ink-800: #17142a;
+  --color-ink-700: #241f3f;
+  --color-accent: #8b5cf6;
+  --color-accent-hover: #a78bfa;
+  --color-gold: #fbbf24;
+}
+
+body { @apply bg-ink-950 text-slate-200 antialiased; }

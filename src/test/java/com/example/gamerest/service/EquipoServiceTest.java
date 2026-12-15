@@ -26,8 +26,28 @@ class EquipoServiceTest {
 
     private final EquipoRepository equipoRepository = mock(EquipoRepository.class);
     private final JugadorRepository jugadorRepository = mock(JugadorRepository.class);
-    private final EquipoService service = new EquipoService(equipoRepository, jugadorRepository,
-            org.mockito.Mockito.mock(org.springframework.data.mongodb.core.MongoTemplate.class));
+    private final org.springframework.data.mongodb.core.MongoTemplate mongoTemplate =
+            mock(org.springframework.data.mongodb.core.MongoTemplate.class);
+    private final EquipoService service = new EquipoService(equipoRepository, jugadorRepository, mongoTemplate);
+
+    // RF-15 / DEF-02: victoria suma jugada y victoria; empate solo jugada
+    @Test
+    void registrarPartidaSumaJugadaYVictoriaODerrota() {
+        var captor = org.mockito.ArgumentCaptor.forClass(
+                org.springframework.data.mongodb.core.query.Update.class);
+
+        service.registrarPartida("e1", true, false);
+        service.registrarPartida("e1", false, true);
+        service.registrarPartida("e1", false, false);
+
+        verify(mongoTemplate, org.mockito.Mockito.times(3))
+                .updateFirst(any(), captor.capture(), org.mockito.ArgumentMatchers.eq(Equipo.class));
+        var inc = captor.getAllValues().stream()
+                .map(u -> u.getUpdateObject().get("$inc").toString()).toList();
+        assertEquals("Document{{estadisticas.partidasJugadas=1, estadisticas.victorias=1}}", inc.get(0));
+        assertEquals("Document{{estadisticas.partidasJugadas=1, estadisticas.derrotas=1}}", inc.get(1));
+        assertEquals("Document{{estadisticas.partidasJugadas=1}}", inc.get(2));
+    }
 
     private Equipo equipo() {
         Equipo e = new Equipo();

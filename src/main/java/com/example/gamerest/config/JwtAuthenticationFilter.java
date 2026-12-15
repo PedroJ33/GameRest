@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.util.Set;
@@ -52,7 +53,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             FilterChain filterChain)
             throws ServletException, IOException {
 
-        String ruta = request.getRequestURI();
+        // Ruta decodificada y sin parámetros de ruta (como la ve Spring MVC): comparar la
+        // URI cruda dejaba escribir sin sesión con caracteres codificados (/%61pi/...)
+        String ruta = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
 
         // RF-07: toda operación que modifica información requiere sesión
         boolean requiereAutenticacion =
