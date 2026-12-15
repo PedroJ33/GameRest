@@ -91,13 +91,12 @@ export default function TorneoDetalle() {
             <>
               <div className="w-56">
                 <Selector etiqueta="Campeón" value={campeon} onChange={(e) => setCampeon(e.target.value)}>
-                  <option value="">Selecciona…</option>
+                  <option value="">Automático (según resultados)</option>
                   {inscritosOpciones}
                 </Selector>
               </div>
               <Boton
-                disabled={!campeon}
-                onClick={() => accion(() => api.post(`${base}/finalizar`, { ganadorId: campeon }), 'Torneo finalizado')}
+                onClick={() => accion(() => api.post(`${base}/finalizar`, campeon ? { ganadorId: campeon } : {}), 'Torneo finalizado')}
               >
                 Finalizar
               </Boton>

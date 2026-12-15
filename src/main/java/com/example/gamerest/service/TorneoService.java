@@ -307,7 +307,8 @@ public class TorneoService {
         return convertirRespuesta(obtenerTorneo(id));
     }
 
-    // EN_CURSO -> FINALIZADO (registra al ganador, que debe estar inscrito)
+    // EN_CURSO -> FINALIZADO. Sin ganador en la petición, el campeón se
+    // calcula (RF-24); con ganador, debe estar inscrito y ser el campeón real.
     public TorneoResponse finalizar(String id, String ganadorId) {
 
         Torneo torneo = obtenerTorneo(id);
@@ -316,6 +317,10 @@ public class TorneoService {
             throw new ResponseStatusException(
                     CONFLICT, "Solo se puede finalizar un torneo en curso"
             );
+        }
+
+        if (ganadorId == null || ganadorId.isBlank()) {
+            ganadorId = calcularCampeon(torneo);
         }
 
         if (!torneo.getInscritos().contains(ganadorId)) {
@@ -341,6 +346,87 @@ public class TorneoService {
         registrarTorneoGanado(torneo, ganadorId);
 
         return convertirRespuesta(obtenerTorneo(id));
+    }
+
+    // Campeón según los resultados: en eliminación directa, el ganador de la
+    // final; en liga, quien encabeza la clasificación. Si aún no se puede
+    // decidir (final sin jugar, liga sin resultados o empate en el primer
+    // lugar) responde 409 y el cliente debe indicar el ganador.
+    private String calcularCampeon(Torneo torneo) {
+
+        if (torneo.getFormato() == Torneo.Formato.ELIMINACION_DIRECTA) {
+            List<Torneo.Fase> fases = fasesDe(torneo);
+            Torneo.Fase ultima =
+                    fases.isEmpty() ? null : fases.get(fases.size() - 1);
+
+            if (ultima == null || ultima.getEnfrentamientos().size() != 1
+                    || ultima.getEnfrentamientos().get(0).getGanadorId() == null) {
+                throw new ResponseStatusException(
+                        CONFLICT,
+                        "No se puede finalizar: la final aún no se ha jugado"
+                );
+            }
+            return ultima.getEnfrentamientos().get(0).getGanadorId();
+        }
+
+        List<PosicionResponse> lideres = calcularClasificacion(torneo).stream()
+                .filter(f -> f.posicion() == 1)
+                .toList();
+
+        if (lideres.size() != 1 || lideres.get(0).ganados() == 0) {
+            throw new ResponseStatusException(
+                    CONFLICT,
+                    "No hay un único líder en la clasificación: indica el ganador"
+            );
+        }
+        return lideres.get(0).participanteId();
+    }
+
+    // D-05: al finalizar una partida de torneo, la asocia sola al primer
+    // enfrentamiento sin ganador entre esos mismos participantes (la ronda o
+    // jornada más temprana pendiente) y recalcula la clasificación. Si no hay
+    // enfrentamiento que coincida, o la partida no decide un ganador (empate),
+    // no hace nada: la partida queda registrada y puede asociarse a mano.
+    // Devuelve true si la asoció.
+    public boolean asociarPartidaSiCorresponde(Partida partida) {
+
+        if (partida.getTorneoId() == null
+                || partida.getEstado() != Partida.EstadoPartida.FINALIZADA) {
+            return false;
+        }
+
+        Torneo torneo = torneoRepository.findById(partida.getTorneoId())
+                .orElse(null);
+        if (torneo == null || torneo.getEstado() != Torneo.Estado.EN_CURSO) {
+            return false;
+        }
+
+        boolean porEquipo = torneo.getTipo() == Torneo.Tipo.EQUIPOS;
+        Set<String> participantes = new HashSet<>();
+        for (Partida.Participante p : partida.getParticipantes()) {
+            String clave = porEquipo ? p.getEquipoId() : p.getJugadorId();
+            if (clave == null) {
+                return false;
+            }
+            participantes.add(clave);
+        }
+
+        for (Torneo.Fase fase : fasesDe(torneo)) {
+            for (Torneo.Enfrentamiento e : fase.getEnfrentamientos()) {
+                if (e.getGanadorId() == null
+                        && participantes.equals(
+                        Set.of(e.getParticipanteAId(), e.getParticipanteBId()))) {
+                    try {
+                        asociarPartida(torneo.getId(), fase.getOrden(),
+                                e.getNumero(), partida.getId());
+                        return true;
+                    } catch (ResponseStatusException ex) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     // RF-24: suma un torneo ganado y evalúa logros (RF-30). En torneos de

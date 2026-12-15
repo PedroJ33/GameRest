@@ -75,15 +75,18 @@ public class TorneoController {
         return ResponseEntity.ok(torneoService.iniciar(id));
     }
 
-    // Finalizar torneo (EN_CURSO -> FINALIZADO) registrando al ganador
+    // Finalizar torneo (EN_CURSO -> FINALIZADO). El ganador es opcional: sin
+    // él se calcula desde los resultados (final o clasificación)
     @PostMapping("/{id}/finalizar")
     public ResponseEntity<TorneoResponse> finalizar(
             @PathVariable String id,
-            @Valid @RequestBody GanadorRequest request
+            @RequestBody(required = false) GanadorOpcionalRequest request
     ) {
-        return ResponseEntity.ok(
-                torneoService.finalizar(id, request.getGanadorId())
-        );
+        return ResponseEntity.ok(torneoService.finalizar(
+                id, request == null ? null : request.ganadorId()));
+    }
+
+    public record GanadorOpcionalRequest(String ganadorId) {
     }
 
     // Programar una fase o ronda con sus enfrentamientos

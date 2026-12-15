@@ -21,9 +21,10 @@ Rama: `feature/torneos_impl`
 ### Opcional
 - Exigir que un equipo inscrito tenga su capitán o miembros válidos (RF-21), según criterio del equipo.
 
-### Tareas siguientes de mi bloque
-- **D-05 (resto):** al finalizar una partida con `torneoId` (RF-15, en `PartidaService`) se debe asociar sola al enfrentamiento y recalcular la clasificación; hoy se asocia con la llamada explícita al endpoint.
-- Al finalizar: actualizar "torneos ganados" del jugador o equipo y evaluar logros (RF-24). El ganador hoy lo envía el cliente; con D-06 debería calcularse desde la clasificación.
+### Hecho el 2026-12-15 (D-05, resto)
+- **Asociación automática:** al guardar una partida `FINALIZADA` con `torneoId`, `PartidaService` llama a `TorneoService.asociarPartidaSiCorresponde`. Si hay un enfrentamiento sin ganador entre esos mismos participantes (el de la ronda o jornada más temprana), la asocia con las mismas reglas que el endpoint manual y la clasificación se recalcula (se invalida su caché). Un empate, o una partida sin enfrentamiento que coincida, no se asocia ni falla: queda registrada y puede asociarse a mano.
+- **Campeón calculado:** `POST /api/torneos/{id}/finalizar` ya no exige cuerpo. Sin `ganadorId`, el campeón es el ganador de la final (eliminación directa) o el único líder de la clasificación (liga; 409 si hay empate en el primer lugar o nadie ha ganado). Con `ganadorId` se valida igual que antes. El frontend usa «Automático (según resultados)» por defecto.
+- Las partidas de torneo registradas **antes** de este cambio no se asociaron solas; siguen sin asociar a menos que se haga con el endpoint manual.
 
 ## Riesgos
 

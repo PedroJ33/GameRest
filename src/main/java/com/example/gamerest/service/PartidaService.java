@@ -8,6 +8,7 @@ import com.example.gamerest.entity.Videojuego;
 import com.example.gamerest.repository.JugadorRepository;
 import com.example.gamerest.repository.PartidaRepository;
 import com.example.gamerest.repository.VideojuegoRepository;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import com.example.gamerest.repository.EquipoRepository;
 import com.example.gamerest.entity.Equipo;
@@ -45,6 +46,7 @@ public class PartidaService {
     private final TorneoRepository torneoRepository;
     private final JugadorService jugadorService;
     private final EstadisticaTemporadaService estadisticaTemporadaService;
+    private final TorneoService torneoService;
 
     public PartidaService(
             PartidaRepository partidaRepository,
@@ -54,7 +56,8 @@ public class PartidaService {
             EquipoRepository equipoRepository,
             TorneoRepository torneoRepository,
             JugadorService jugadorService,
-            EstadisticaTemporadaService estadisticaTemporadaService
+            EstadisticaTemporadaService estadisticaTemporadaService,
+            TorneoService torneoService
     ) {
         this.partidaRepository = partidaRepository;
         this.videojuegoRepository = videojuegoRepository;
@@ -64,6 +67,7 @@ public class PartidaService {
         this.torneoRepository = torneoRepository;
         this.jugadorService = jugadorService;
         this.estadisticaTemporadaService = estadisticaTemporadaService;
+        this.torneoService = torneoService;
     }
 
 
@@ -435,6 +439,19 @@ public class PartidaService {
                         partidaGuardada.getTemporadaId(), p.getJugadorId(),
                         partidaGuardada.getVideojuegoId(),
                         p.getResultadoIndividual(), puntaje, p.getMetricas());
+            }
+
+            // D-05: si es de un torneo, decide el enfrentamiento que le toca
+            if (partidaGuardada.getTorneoId() != null) {
+                try {
+                    torneoService.asociarPartidaSiCorresponde(partidaGuardada);
+                } catch (RuntimeException e) {
+                    // La partida ya está guardada: un fallo aquí no la invalida
+                    // y puede asociarse a mano desde el torneo.
+                    LoggerFactory.getLogger(PartidaService.class).warn(
+                            "No se pudo asociar la partida {} al torneo: {}",
+                            partidaGuardada.getId(), e.toString());
+                }
             }
         }
 
