@@ -242,8 +242,8 @@ class TorneoControllerIntegracionTest extends ApiWebTest {
     @Test
     void clasificacion() throws Exception {
         when(torneoService.clasificacion("to1")).thenReturn(List.of(
-                new PosicionResponse(1, "j1", 1, 1, 0, 3),
-                new PosicionResponse(2, "j2", 1, 0, 1, 0)));
+                new PosicionResponse(1, "j1", 1, 1, 0, 0, 1, 3),
+                new PosicionResponse(2, "j2", 1, 0, 0, 1, -1, 0)));
 
         mvc.perform(get("/api/torneos/to1/clasificacion"))
                 .andExpect(status().isOk())

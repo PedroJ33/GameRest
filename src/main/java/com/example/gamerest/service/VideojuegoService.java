@@ -176,7 +176,7 @@ public class VideojuegoService {
                 );
 
         if (!Boolean.TRUE.equals(videojuego.getActivo())) {
-            throw new IllegalArgumentException(
+            throw new ResponseStatusException(NOT_FOUND,
                     "El videojuego está desactivado"
             );
         }

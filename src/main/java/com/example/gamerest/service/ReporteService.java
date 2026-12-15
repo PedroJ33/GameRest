@@ -373,7 +373,9 @@ public class ReporteService {
     private Pagina<PartidaResponse> calcularPartidasEntreFechas(
             LocalDate desde, LocalDate hasta, String videojuegoId, int pagina, int tamano) {
         // hasta es inclusivo: todo ese día cuenta
-        Criteria criterio = Criteria.where("fecha").gte(desde.atStartOfDay()).lt(hasta.plusDays(1).atStartOfDay());
+        // solo FINALIZADA, como el resto de reportes
+        Criteria criterio = Criteria.where("fecha").gte(desde.atStartOfDay()).lt(hasta.plusDays(1).atStartOfDay())
+                .and("estado").is(Partida.EstadoPartida.FINALIZADA);
         if (videojuegoId != null) {
             criterio = criterio.and("videojuegoId").is(videojuegoId);
         }

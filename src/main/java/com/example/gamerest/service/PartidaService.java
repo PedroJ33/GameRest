@@ -47,6 +47,7 @@ public class PartidaService {
     private final JugadorService jugadorService;
     private final EstadisticaTemporadaService estadisticaTemporadaService;
     private final TorneoService torneoService;
+    private final EquipoService equipoService;
 
     public PartidaService(
             PartidaRepository partidaRepository,
@@ -57,7 +58,8 @@ public class PartidaService {
             TorneoRepository torneoRepository,
             JugadorService jugadorService,
             EstadisticaTemporadaService estadisticaTemporadaService,
-            TorneoService torneoService
+            TorneoService torneoService,
+            EquipoService equipoService
     ) {
         this.partidaRepository = partidaRepository;
         this.videojuegoRepository = videojuegoRepository;
@@ -68,6 +70,7 @@ public class PartidaService {
         this.jugadorService = jugadorService;
         this.estadisticaTemporadaService = estadisticaTemporadaService;
         this.torneoService = torneoService;
+        this.equipoService = equipoService;
     }
 
 
@@ -440,6 +443,20 @@ public class PartidaService {
                         partidaGuardada.getVideojuegoId(),
                         p.getResultadoIndividual(), puntaje, p.getMetricas());
             }
+
+            // RF-15: estadísticas de cada equipo que jugó, una vez por partida
+            Map<String, List<String>> resultadosPorEquipo = new java.util.LinkedHashMap<>();
+            for (Partida.Participante p : partidaGuardada.getParticipantes()) {
+                if (p.getEquipoId() != null) {
+                    resultadosPorEquipo
+                            .computeIfAbsent(p.getEquipoId(), k -> new java.util.ArrayList<>())
+                            .add(p.getResultadoIndividual());
+                }
+            }
+            resultadosPorEquipo.forEach((equipoId, resultados) -> equipoService.registrarPartida(
+                    equipoId,
+                    resultados.stream().anyMatch("VICTORIA"::equalsIgnoreCase),
+                    resultados.stream().anyMatch("DERROTA"::equalsIgnoreCase)));
 
             // D-05: si es de un torneo, decide el enfrentamiento que le toca
             if (partidaGuardada.getTorneoId() != null) {

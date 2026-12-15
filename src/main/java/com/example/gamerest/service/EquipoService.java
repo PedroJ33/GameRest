@@ -40,6 +40,21 @@ public class EquipoService {
         this.mongoTemplate = mongoTemplate;
     }
 
+    // RF-15 / RF-19: suma una partida finalizada a las estadísticas del
+    // equipo, con $inc atómico. Mismo criterio que el reporte de mejores
+    // equipos: gana si un miembro gana, pierde si un miembro pierde y nadie
+    // gana; si no, solo cuenta como jugada.
+    public void registrarPartida(String equipoId, boolean victoria, boolean derrota) {
+        Update inc = new Update().inc("estadisticas.partidasJugadas", 1);
+        if (victoria) {
+            inc.inc("estadisticas.victorias", 1);
+        } else if (derrota) {
+            inc.inc("estadisticas.derrotas", 1);
+        }
+        mongoTemplate.updateFirst(
+                Query.query(Criteria.where("_id").is(equipoId)), inc, Equipo.class);
+    }
+
     // Crear equipo
     public EquipoResponse crearEquipo(
             EquipoRequest request,

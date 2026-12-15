@@ -57,7 +57,7 @@ class PartidaControllerIntegracionTest extends ApiWebTest {
 
         mvc.perform(post("/api/partidas").with(conToken())
                         .contentType(MediaType.APPLICATION_JSON).content(VALIDA))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value("p1"))
                 .andExpect(jsonPath("$.temporadaId").value("t1"))
                 .andExpect(jsonPath("$.participantes[0].metricas.goles").value(3));

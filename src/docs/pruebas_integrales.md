@@ -125,7 +125,9 @@ Resumen: **34 RF en PASS**, **11 en FAIL** con defecto (RF-04, 07, 11, 13, 15, 1
 
 ## (c) Defectos encontrados
 
-> **Correcciones aplicadas (2026-12-15):** DEF-01 (el filtro JWT ahora usa la ruta decodificada con `UrlPathHelper`), DEF-03 (`participantes` es `@NotNull` al iniciar una partida en curso) y DEF-04 (el mapa se toma de la petición o, si falta, de la partida en curso). Las dos pruebas que estaban `@Disabled` se habilitaron: la suite queda en 292 pruebas, 0 fallos, 0 saltadas. Comprobado contra el backend real: `POST /%61pi/videojuegos` sin token da 401, iniciar sin participantes da 400 y finalizar sin mapa da 201. Siguen abiertos DEF-02, 05, 06, 07, 08, 09 y 10.
+> **Correcciones aplicadas (2026-12-15):** DEF-01 (el filtro JWT ahora usa la ruta decodificada con `UrlPathHelper`), DEF-03 (`participantes` es `@NotNull` al iniciar una partida en curso) y DEF-04 (el mapa se toma de la petición o, si falta, de la partida en curso). Las dos pruebas que estaban `@Disabled` se habilitaron: la suite queda en 292 pruebas, 0 fallos, 0 saltadas. Comprobado contra el backend real: `POST /%61pi/videojuegos` sin token da 401, iniciar sin participantes da 400 y finalizar sin mapa da 201. 
+>
+> **Correcciones aplicadas (2026-12-15, segunda tanda):** DEF-02 (`EquipoService.registrarPartida`, una vez por equipo y partida), DEF-05 (404), DEF-06 (201), DEF-08 (empates a 1 punto, columnas `empatados` y `diferencia = ganados − perdidos`; en liga una partida empatada decide el enfrentamiento sin ganador), DEF-09 (solo `FINALIZADA`) y DEF-10 (`JugadorService` y `TorneoService` invalidan la caché de `jugadores`). DEF-07: el código ya lo impide con un índice único parcial; el dato de Atlas sigue pendiente de decidir cuál temporada se cierra. Cubierto con pruebas unitarias y web; no se volvió a correr el script de humo.
 
 
 Todos se reproducen contra el backend en ejecución, salvo que se indique otra cosa. No se corrigió código de `src/main` (fuera del alcance de J-18).

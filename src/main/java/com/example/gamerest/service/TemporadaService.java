@@ -9,6 +9,15 @@ import org.springframework.web.server.ResponseStatusException;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
+import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.index.Index;
+import org.springframework.data.mongodb.core.index.PartialIndexFilter;
+import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -17,10 +26,38 @@ import java.util.List;
 @Service
 public class TemporadaService {
 
-    private final TemporadaRepository temporadaRepository;
+    private static final Logger log = LoggerFactory.getLogger(TemporadaService.class);
 
-    public TemporadaService(TemporadaRepository temporadaRepository) {
+    private final TemporadaRepository temporadaRepository;
+    private final MongoTemplate mongoTemplate;
+
+    public TemporadaService(
+            TemporadaRepository temporadaRepository,
+            MongoTemplate mongoTemplate
+    ) {
         this.temporadaRepository = temporadaRepository;
+        this.mongoTemplate = mongoTemplate;
+    }
+
+    // RF-25: una sola temporada ACTIVA a la vez. La comprobación de
+    // crearTemporada no resiste dos altas simultáneas; este índice único
+    // parcial sí (la segunda falla con DuplicateKeyException, 409). La
+    // creación automática de índices del proyecto está apagada. Si Atlas ya
+    // tiene dos activas el índice no se puede crear: se registra y hay que
+    // cerrar una a mano.
+    @PostConstruct
+    void crearIndiceUnicaActiva() {
+        try {
+            mongoTemplate.indexOps(Temporada.class).createIndex(
+                    new Index().on("estado", Sort.Direction.ASC)
+                            .named("una_temporada_activa")
+                            .unique()
+                            .partial(PartialIndexFilter.of(
+                                    Criteria.where("estado")
+                                            .is(Temporada.EstadoTemporada.ACTIVA.name()))));
+        } catch (DataAccessException e) {
+            log.error("No se pudo crear el índice de temporada activa única: {}", e.toString());
+        }
     }
 
     // Registrar una temporada

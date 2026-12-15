@@ -291,7 +291,7 @@ export default function TorneoDetalle() {
             <table className="w-full text-left text-sm">
               <thead className="text-slate-400">
                 <tr>
-                  <th className="py-2">#</th><th>Participante</th><th>PJ</th><th>G</th><th>P</th><th>Pts</th>
+                  <th className="py-2">#</th><th>Participante</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>Dif</th><th>Pts</th>
                 </tr>
               </thead>
               <tbody className="text-slate-200">
@@ -301,7 +301,9 @@ export default function TorneoDetalle() {
                     <td>{nom(c.participanteId)}</td>
                     <td>{c.jugados}</td>
                     <td>{c.ganados}</td>
+                    <td>{c.empatados}</td>
                     <td>{c.perdidos}</td>
+                    <td>{c.diferencia}</td>
                     <td className="font-semibold text-gold">{c.puntos}</td>
                   </tr>
                 ))}

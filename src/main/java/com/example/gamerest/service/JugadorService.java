@@ -28,6 +28,7 @@ public class JugadorService {
     private final JwtService jwtService;
     private final LogroService logroService;
     private final MongoTemplate mongoTemplate;
+    private final ReporteCache reporteCache;
     private final BCryptPasswordEncoder passwordEncoder =
             new BCryptPasswordEncoder();
 
@@ -35,12 +36,14 @@ public class JugadorService {
             JugadorRepository jugadorRepository,
             JwtService jwtService,
             LogroService logroService,
-            MongoTemplate mongoTemplate) {
+            MongoTemplate mongoTemplate,
+            ReporteCache reporteCache) {
 
         this.jugadorRepository = jugadorRepository;
         this.jwtService = jwtService;
         this.logroService = logroService;
         this.mongoTemplate = mongoTemplate;
+        this.reporteCache = reporteCache;
     }
 
     // Registrar un jugador
@@ -299,6 +302,9 @@ public class JugadorService {
             throw new ResponseStatusException(NOT_FOUND, "Jugador no encontrado");
         }
 
+        // updateOne no emite eventos de guardado: se invalidan a mano los
+        // reportes que leen jugadores (clasificador, RF-49)
+        reporteCache.invalidar("jugadores");
         logroService.evaluarLogros(jugadorId);
     }
 

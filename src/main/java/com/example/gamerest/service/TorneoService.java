@@ -43,6 +43,7 @@ public class TorneoService {
     private static final int MIN_INSCRITOS_INDIVIDUAL = 16;
     private static final int MIN_INSCRITOS_EQUIPOS = 8;
     private static final int PUNTOS_POR_VICTORIA = 3;
+    private static final int PUNTOS_POR_EMPATE = 1;
 
     private final TorneoRepository torneoRepository;
     private final VideojuegoRepository videojuegoRepository;
@@ -53,6 +54,7 @@ public class TorneoService {
     private final MongoTemplate mongoTemplate;
     private final ClasificacionCache clasificacionCache;
     private final LogroService logroService;
+    private final ReporteCache reporteCache;
 
     public TorneoService(
             TorneoRepository torneoRepository,
@@ -63,7 +65,8 @@ public class TorneoService {
             PartidaRepository partidaRepository,
             MongoTemplate mongoTemplate,
             ClasificacionCache clasificacionCache,
-            LogroService logroService
+            LogroService logroService,
+            ReporteCache reporteCache
     ) {
         this.torneoRepository = torneoRepository;
         this.videojuegoRepository = videojuegoRepository;
@@ -74,6 +77,7 @@ public class TorneoService {
         this.mongoTemplate = mongoTemplate;
         this.clasificacionCache = clasificacionCache;
         this.logroService = logroService;
+        this.reporteCache = reporteCache;
     }
 
     // ---------- CRUD ----------
@@ -413,7 +417,7 @@ public class TorneoService {
 
         for (Torneo.Fase fase : fasesDe(torneo)) {
             for (Torneo.Enfrentamiento e : fase.getEnfrentamientos()) {
-                if (e.getGanadorId() == null
+                if (e.getGanadorId() == null && e.getPartidaId() == null
                         && participantes.equals(
                         Set.of(e.getParticipanteAId(), e.getParticipanteBId()))) {
                     try {
@@ -459,6 +463,7 @@ public class TorneoService {
                 new Update().inc("estadisticas.torneosGanados", 1),
                 Jugador.class
         );
+        reporteCache.invalidar("jugadores");
         jugadores.forEach(logroService::evaluarLogros);
     }
 
@@ -623,9 +628,10 @@ public class TorneoService {
             );
         }
 
-        if (enfrentamiento.getGanadorId() != null) {
+        if (enfrentamiento.getGanadorId() != null
+                || enfrentamiento.getPartidaId() != null) {
             throw new ResponseStatusException(
-                    CONFLICT, "El enfrentamiento ya tiene un ganador"
+                    CONFLICT, "El enfrentamiento ya tiene resultado"
             );
         }
 
@@ -635,7 +641,8 @@ public class TorneoService {
                 .set("fases.$[f].enfrentamientos.$[e].ganadorId", ganadorId)
                 .filterArray(Criteria.where("f.orden").is(orden))
                 .filterArray(Criteria.where("e.numero").is(numero)
-                        .and("e.ganador_id").is(null));
+                        .and("e.ganador_id").is(null)
+                        .and("e.partida_id").is(null));
 
         if (mongoTemplate.updateFirst(
                 conEstado(id, Torneo.Estado.EN_CURSO), update, Torneo.class
@@ -665,9 +672,10 @@ public class TorneoService {
         Torneo.Enfrentamiento enfrentamiento = buscarEnfrentamiento(
                 torneo, orden, numero);
 
-        if (enfrentamiento.getGanadorId() != null) {
+        if (enfrentamiento.getGanadorId() != null
+                || enfrentamiento.getPartidaId() != null) {
             throw new ResponseStatusException(
-                    CONFLICT, "El enfrentamiento ya tiene un ganador"
+                    CONFLICT, "El enfrentamiento ya tiene resultado"
             );
         }
 
@@ -703,13 +711,17 @@ public class TorneoService {
         String ganadorId = ganadorDePartida(partida, torneo, enfrentamiento);
 
         // Los arrayFilters exigen que el enfrentamiento siga sin ganador ni
-        // partida, así dos asociaciones simultáneas no se pisan.
+        // partida, así dos asociaciones simultáneas no se pisan. Un empate
+        // (solo en liga) queda como partida sin ganador.
         Update update = new Update()
-                .set("fases.$[f].enfrentamientos.$[e].ganadorId", ganadorId)
                 .set("fases.$[f].enfrentamientos.$[e].partidaId", partidaId)
                 .filterArray(Criteria.where("f.orden").is(orden))
                 .filterArray(Criteria.where("e.numero").is(numero)
-                        .and("e.ganador_id").is(null));
+                        .and("e.ganador_id").is(null)
+                        .and("e.partida_id").is(null));
+        if (ganadorId != null) {
+            update.set("fases.$[f].enfrentamientos.$[e].ganadorId", ganadorId);
+        }
 
         if (mongoTemplate.updateFirst(
                 conEstado(id, Torneo.Estado.EN_CURSO), update, Torneo.class
@@ -728,7 +740,8 @@ public class TorneoService {
     // Ganador según la partida. En torneos INDIVIDUAL compiten jugadores; en
     // EQUIPOS, equipos, y un equipo gana si todos sus miembros tienen
     // resultado individual VICTORIA. Valida que compitieron exactamente los
-    // dos del enfrentamiento, inscritos, con un único ganador.
+    // dos del enfrentamiento, inscritos, con un único ganador. En una liga
+    // también vale un empate (todos EMPATE): devuelve null, sin ganador.
     private String ganadorDePartida(
             Partida partida, Torneo torneo, Torneo.Enfrentamiento e
     ) {
@@ -769,6 +782,11 @@ public class TorneoService {
                 .filter(Map.Entry::getValue)
                 .map(Map.Entry::getKey)
                 .toList();
+        boolean empate = partida.getParticipantes().stream().allMatch(
+                p -> "EMPATE".equalsIgnoreCase(p.getResultadoIndividual()));
+        if (empate && torneo.getFormato() == Torneo.Formato.LIGA) {
+            return null;
+        }
         if (ganadores.size() != 1) {
             throw new ResponseStatusException(
                     CONFLICT,
@@ -878,9 +896,11 @@ public class TorneoService {
 
     // ---------- Clasificación (D-06, RF-48) ----------
 
-    // Tabla de posiciones calculada desde los enfrentamientos con ganador.
-    // Incluye a todos los inscritos. Orden: puntos, victorias y menos
-    // derrotas; los empates comparten posición (1, 2, 2, 4).
+    // Tabla de posiciones calculada desde los enfrentamientos con resultado
+    // (RF-23): 3 puntos por victoria, 1 por empate. Incluye a todos los
+    // inscritos. Orden: puntos y, como desempate, la diferencia (victorias
+    // menos derrotas: los enfrentamientos no guardan marcador); quienes
+    // igualan en ambos comparten posición (1, 2, 2, 4).
     public List<PosicionResponse> clasificacion(String id) {
 
         var enCache = clasificacionCache.leer(id);
@@ -895,12 +915,13 @@ public class TorneoService {
 
     private List<PosicionResponse> calcularClasificacion(Torneo torneo) {
 
-        Map<String, int[]> filas = new LinkedHashMap<>(); // {jugados, ganados}
-        torneo.getInscritos().forEach(p -> filas.put(p, new int[2]));
+        Map<String, int[]> filas = new LinkedHashMap<>(); // {jugados, ganados, empatados}
+        torneo.getInscritos().forEach(p -> filas.put(p, new int[3]));
 
         for (Torneo.Fase fase : fasesDe(torneo)) {
             for (Torneo.Enfrentamiento e : fase.getEnfrentamientos()) {
-                if (e.getGanadorId() == null) {
+                // Con resultado: tiene ganador o, si es empate, la partida
+                if (e.getGanadorId() == null && e.getPartidaId() == null) {
                     continue;
                 }
                 for (String p : new String[]{
@@ -908,7 +929,9 @@ public class TorneoService {
                     int[] fila = filas.get(p);
                     if (fila != null) {
                         fila[0]++;
-                        if (p.equals(e.getGanadorId())) {
+                        if (e.getGanadorId() == null) {
+                            fila[2]++;
+                        } else if (p.equals(e.getGanadorId())) {
                             fila[1]++;
                         }
                     }
@@ -917,14 +940,22 @@ public class TorneoService {
         }
 
         List<PosicionResponse> ordenadas = filas.entrySet().stream()
-                .map(en -> new PosicionResponse(
-                        0, en.getKey(), en.getValue()[0], en.getValue()[1],
-                        en.getValue()[0] - en.getValue()[1],
-                        en.getValue()[1] * PUNTOS_POR_VICTORIA))
+                .map(en -> {
+                    int jugados = en.getValue()[0];
+                    int ganados = en.getValue()[1];
+                    int empatados = en.getValue()[2];
+                    int perdidos = jugados - ganados - empatados;
+                    return new PosicionResponse(
+                            0, en.getKey(), jugados, ganados, empatados,
+                            perdidos, ganados - perdidos,
+                            ganados * PUNTOS_POR_VICTORIA
+                                    + empatados * PUNTOS_POR_EMPATE);
+                })
                 .sorted(Comparator
                         .comparingInt(PosicionResponse::puntos).reversed()
                         .thenComparing(Comparator
-                                .comparingInt(PosicionResponse::perdidos))
+                                .comparingInt(PosicionResponse::diferencia)
+                                .reversed())
                         .thenComparing(PosicionResponse::participanteId))
                 .toList();
 
@@ -935,13 +966,13 @@ public class TorneoService {
             if (i > 0) {
                 PosicionResponse previa = ordenadas.get(i - 1);
                 if (previa.puntos() == f.puntos()
-                        && previa.perdidos() == f.perdidos()) {
+                        && previa.diferencia() == f.diferencia()) {
                     posicion = resultado.get(i - 1).posicion();
                 }
             }
             resultado.add(new PosicionResponse(
                     posicion, f.participanteId(), f.jugados(), f.ganados(),
-                    f.perdidos(), f.puntos()));
+                    f.empatados(), f.perdidos(), f.diferencia(), f.puntos()));
         }
         return resultado;
     }
