@@ -21,16 +21,16 @@ export default function Layout() {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 border-b border-ink-700 bg-ink-900/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-6 px-6 py-3">
-          <span className="text-xl font-black tracking-wider text-accent-hover">GAMEREST</span>
-          <nav className="flex flex-1 flex-wrap gap-1">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3">
+          <span className="mr-auto text-xl font-black md:mr-0 tracking-wider text-accent-hover">GAMEREST</span>
+          <nav aria-label="Principal" className="order-last -mx-6 flex w-[calc(100%+3rem)] gap-1 overflow-x-auto px-6 pb-1 md:order-none md:mx-0 md:w-auto md:flex-1 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
             {enlaces.map(([to, texto]) => (
               <NavLink
                 key={to}
                 to={to}
                 end={to === '/'}
                 className={({ isActive }) =>
-                  `rounded-lg px-3 py-1.5 text-sm font-medium ${isActive ? 'bg-accent text-white' : 'text-slate-400 hover:text-white'}`
+                  `shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium ${isActive ? 'bg-accent text-white' : 'text-slate-400 hover:text-white'}`
                 }
               >
                 {texto}

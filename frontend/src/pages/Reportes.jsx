@@ -95,9 +95,10 @@ export default function Reportes() {
     setError('')
     setAviso('')
     setDatos(null)
+    // Se guarda con su reporte: al cambiar de pestaña no se mezcla la forma de un reporte con otro
     api.get(`/reportes/${clave}`, { params: params() })
-      .then((r) => { setDatos(r.data); setCache(r.headers['x-cache'] || '') })
-      .catch((e) => { setDatos([]); setCache(''); setError(mensajeError(e)) })
+      .then((r) => { setDatos({ clave, valor: r.data }); setCache(r.headers['x-cache'] || '') })
+      .catch((e) => { setDatos({ clave, valor: [] }); setCache(''); setError(mensajeError(e)) })
   }
   useEffect(cargar, [clave, f, pagina])
 
@@ -112,7 +113,8 @@ export default function Reportes() {
     }
   }
 
-  const filas = rep.paginado ? datos?.contenido : datos
+  const valor = datos?.clave === clave ? datos.valor : null
+  const filas = rep.paginado ? valor?.contenido : valor
 
   return (
     <div>
@@ -185,11 +187,11 @@ export default function Reportes() {
             </table>
           </Tarjeta>
         )}
-        {rep.paginado && datos && datos.totalPaginas > 1 && (
+        {rep.paginado && valor?.totalPaginas > 1 && (
           <div className="flex items-center justify-center gap-3 text-sm text-slate-400">
             <Boton variante="secundario" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>Anterior</Boton>
-            <span>Página {datos.pagina + 1} de {datos.totalPaginas} · {datos.totalElementos} partidas</span>
-            <Boton variante="secundario" disabled={pagina + 1 >= datos.totalPaginas} onClick={() => setPagina(pagina + 1)}>Siguiente</Boton>
+            <span>Página {valor.pagina + 1} de {valor.totalPaginas} · {valor.totalElementos} partidas</span>
+            <Boton variante="secundario" disabled={pagina + 1 >= valor.totalPaginas} onClick={() => setPagina(pagina + 1)}>Siguiente</Boton>
           </div>
         )}
       </div>
