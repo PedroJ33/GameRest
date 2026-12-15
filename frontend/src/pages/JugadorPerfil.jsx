@@ -3,30 +3,27 @@ import { Link, useParams } from 'react-router-dom'
 import api, { mensajeError } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import EvolucionJugador from '../components/EvolucionJugador'
-import { Aviso, Boton, Campo, Cargando, Etiqueta, Tarjeta, Titulo } from '../components/ui'
+import { Aviso, Boton, Campo, Cargando, Etiqueta, Metrica, Subtitulo, Tarjeta, Titulo } from '../components/ui'
 
 const lista = (t) => t.split(',').map((s) => s.trim()).filter(Boolean)
 
 function Dato({ etiqueta, valor }) {
   return (
-    <div>
-      <p className="text-2xl font-extrabold text-gold">{Math.round((valor ?? 0) * 100) / 100}</p>
-      <p className="text-xs text-slate-400">{etiqueta}</p>
-    </div>
+    <Metrica etiqueta={etiqueta} valor={Math.round((valor ?? 0) * 100) / 100} />
   )
 }
 
 function ListaJugadores({ titulo, jugadores }) {
   return (
     <Tarjeta>
-      <h3 className="mb-2 font-bold text-white">{titulo} ({jugadores.length})</h3>
+      <Subtitulo className="mb-2">{titulo} ({jugadores.length})</Subtitulo>
       {jugadores.length === 0 ? (
-        <p className="text-sm text-slate-500">Nadie por ahora.</p>
+        <p className="text-sm text-mid-gray">Nadie por ahora.</p>
       ) : (
         <ul className="space-y-1 text-sm">
           {jugadores.map((j) => (
             <li key={j.id}>
-              <Link className="text-accent-hover hover:underline" to={`/jugadores/${j.id}`}>{j.alias}</Link>
+              <Link className="text-ink underline-offset-4 hover:underline" to={`/jugadores/${j.id}`}>{j.alias}</Link>
             </li>
           ))}
         </ul>
@@ -162,7 +159,7 @@ export default function JugadorPerfil() {
         </Tarjeta>
       ) : (
         <Tarjeta>
-          <p className="text-slate-300">{jugador.pais || 'Sin país'}{jugador.correo ? ` · ${jugador.correo}` : ''}</p>
+          <p className="text-ink-soft">{jugador.pais || 'Sin país'}{jugador.correo ? ` · ${jugador.correo}` : ''}</p>
           <div className="mt-3 flex flex-wrap gap-1">
             {(jugador.plataformas || []).map((p) => <Etiqueta key={p}>{p}</Etiqueta>)}
             {(jugador.generosFavoritos || []).map((g) => <Etiqueta key={g}>{g}</Etiqueta>)}
@@ -171,7 +168,7 @@ export default function JugadorPerfil() {
       )}
 
       <Tarjeta>
-        <h2 className="mb-4 text-lg font-bold text-white">Estadísticas</h2>
+        <Subtitulo className="mb-4">Estadísticas</Subtitulo>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7">
           <Dato etiqueta="Nivel" valor={est.nivel} />
           <Dato etiqueta="Partidas" valor={est.partidasJugadas} />
@@ -186,18 +183,18 @@ export default function JugadorPerfil() {
       <EvolucionJugador jugadorId={id} />
 
       <Tarjeta>
-        <h2 className="mb-4 text-lg font-bold text-white">Logros</h2>
+        <Subtitulo className="mb-4">Logros</Subtitulo>
         {(jugador.logros || []).length === 0 ? (
-          <p className="text-sm text-slate-500">Sin logros todavía.</p>
+          <p className="text-sm text-mid-gray">Sin logros todavía.</p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {jugador.logros.map((l) => {
               const def = nombreLogro(l.logroId)
               return (
-                <li key={l.logroId} className="rounded-lg border border-ink-700 bg-ink-900 p-3">
-                  <p className="font-semibold text-gold">{def?.nombre || l.logroId}</p>
-                  {def?.descripcion && <p className="text-sm text-slate-400">{def.descripcion}</p>}
-                  <p className="mt-1 text-xs text-slate-500">
+                <li key={l.logroId} className="rounded-nested bg-surface-alt p-3">
+                  <p className="font-semibold text-ink">{def?.nombre || l.logroId}</p>
+                  {def?.descripcion && <p className="text-sm text-mid-gray">{def.descripcion}</p>}
+                  <p className="mt-1 text-sm text-mid-gray">
                     {def?.puntos != null && `${def.puntos} pts · `}
                     {l.fechaObtencion && new Date(l.fechaObtencion).toLocaleDateString()}
                   </p>

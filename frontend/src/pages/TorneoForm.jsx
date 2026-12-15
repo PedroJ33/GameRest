@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { api, mensajeError } from '../lib/api'
-import { Titulo, Tarjeta, Boton, Campo, Selector, Aviso } from '../components/ui'
+import { Titulo, Tarjeta, Boton, Campo, Selector, Aviso, claseBoton } from '../components/ui'
 
 export default function TorneoForm() {
   const nav = useNavigate()
@@ -78,7 +78,7 @@ export default function TorneoForm() {
           <Aviso>{error}</Aviso>
           <div className="flex gap-3">
             <Boton type="submit" disabled={enviando}>Crear</Boton>
-            <Link to="/torneos"><Boton type="button" variante="secundario">Cancelar</Boton></Link>
+            <Link to="/torneos" className={claseBoton('secundario')}>Cancelar</Link>
           </div>
         </form>
       </Tarjeta>

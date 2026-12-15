@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import api, { mensajeError } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { Aviso, Boton, Campo, Cargando, Etiqueta, Selector, Tarjeta, Titulo } from '../components/ui'
+import { Aviso, Boton, Campo, Cargando, Etiqueta, Selector, Subtitulo, Tarjeta, Titulo } from '../components/ui'
 
 const REFRESCO_MS = 10000
 const RESULTADOS_INDIVIDUALES = ['VICTORIA', 'DERROTA', 'EMPATE']
@@ -91,11 +91,11 @@ export default function PartidasEnCurso() {
             {juegos.map((v) => <option key={v.id} value={v.id}>{v.titulo}</option>)}
           </Selector>
         </div>
-        <p className="text-xs text-slate-500">Se actualiza automáticamente cada 10 segundos.</p>
+        <p className="text-sm text-mid-gray">Se actualiza automáticamente cada 10 segundos.</p>
         {!partidas ? (
           <Cargando />
         ) : partidas.length === 0 ? (
-          <p className="py-10 text-center text-slate-500">No hay partidas en curso.</p>
+          <p className="py-10 text-center text-mid-gray">No hay partidas en curso.</p>
         ) : (
           <ul className="space-y-4" aria-live="polite">
             {partidas.map((p) => (
@@ -153,7 +153,7 @@ function FormIniciar({ jugadores, juegos, temporadas, usuarioId, onError, onCanc
   return (
     <Tarjeta>
       <form onSubmit={enviar} className="space-y-4">
-        <h2 className="text-lg font-bold text-white">Iniciar partida</h2>
+        <Subtitulo>Iniciar partida</Subtitulo>
         <div className="grid gap-3 sm:grid-cols-2">
           <Selector etiqueta="Videojuego" required value={form.videojuegoId} onChange={cambiarJuego}>
             <option value="">Selecciona…</option>
@@ -173,10 +173,10 @@ function FormIniciar({ jugadores, juegos, temporadas, usuarioId, onError, onCanc
           </div>
         </div>
         <fieldset>
-          <legend className="mb-1 text-sm text-slate-400">Jugadores (mínimo 2) · {elegidos.length} elegidos</legend>
-          <div className="grid max-h-56 gap-1 overflow-y-auto rounded-lg border border-ink-700 bg-ink-900 p-2 sm:grid-cols-2 lg:grid-cols-3">
+          <legend className="mb-1 text-sm text-mid-gray">Jugadores (mínimo 2) · {elegidos.length} elegidos</legend>
+          <div className="grid max-h-56 gap-1 overflow-y-auto rounded-nested bg-surface-alt p-2 sm:grid-cols-2 lg:grid-cols-3">
             {jugadores.map((j) => (
-              <label key={j.id} className="flex items-center gap-2 rounded px-2 py-1 text-sm text-slate-200 hover:bg-ink-700/50">
+              <label key={j.id} className="flex items-center gap-2 rounded-nested px-2 py-1 text-sm text-ink hover:bg-canvas">
                 <input type="checkbox" checked={elegidos.includes(j.id)} onChange={() => alternar(j.id)} />
                 {j.alias}
               </label>
@@ -213,9 +213,9 @@ function PartidaCard({ partida: p, juego, alias, onError, onOk, onCambio }) {
     <Tarjeta>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-white">{juego?.titulo || p.videojuegoId}</h2>
-          <p className="text-sm text-slate-400">
-            {p.modo}{p.mapa ? ` · ${p.mapa}` : ''} · Tiempo: <span className="font-mono text-slate-200">{tiempo(p.tiempoTranscurridoSegundos)}</span>
+          <Subtitulo>{juego?.titulo || p.videojuegoId}</Subtitulo>
+          <p className="text-sm text-mid-gray">
+            {p.modo}{p.mapa ? ` · ${p.mapa}` : ''} · Tiempo: <span className="font-mono text-ink">{tiempo(p.tiempoTranscurridoSegundos)}</span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -225,12 +225,12 @@ function PartidaCard({ partida: p, juego, alias, onError, onOk, onCambio }) {
           <Boton variante="peligro" onClick={descartar}>Descartar</Boton>
         </div>
       </div>
-      <p className="mt-3 text-sm text-slate-300">
-        <span className="text-slate-400">Participantes: </span>
+      <p className="mt-3 text-sm text-ink-soft">
+        <span className="text-mid-gray">Participantes: </span>
         {p.participantes.map((x) => alias[x.jugadorId] || x.jugadorId).join(' vs ')}
       </p>
-      <p className="mt-1 text-sm text-slate-300">
-        <span className="text-slate-400">Marcador: </span>
+      <p className="mt-1 text-sm text-ink-soft">
+        <span className="text-mid-gray">Marcador: </span>
         {marcador.length === 0 ? '—' : marcador.map(([k, v]) => `${k}: ${v}`).join(' · ')}
       </p>
       {panel === 'marcador' && (
@@ -273,8 +273,8 @@ function EditarMarcador({ partida, onError, onGuardado }) {
   }
 
   return (
-    <form onSubmit={guardar} className="mt-4 space-y-3 border-t border-ink-700 pt-4">
-      <h3 className="font-semibold text-white">Editar marcador</h3>
+    <form onSubmit={guardar} className="mt-4 space-y-3 border-t border-hairline pt-4">
+      <h3 className="font-semibold text-ink">Editar marcador</h3>
       {filas.map((f, i) => (
         <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
           <Campo etiqueta="Clave" value={f.clave} onChange={cambiar(i, 'clave')} placeholder="rondas_a" />
@@ -284,7 +284,7 @@ function EditarMarcador({ partida, onError, onGuardado }) {
           </Boton>
         </div>
       ))}
-      <p className="text-xs text-slate-500">Las claves enviadas reemplazan a las existentes; las demás se conservan.</p>
+      <p className="text-sm text-mid-gray">Las claves enviadas reemplazan a las existentes; las demás se conservan.</p>
       <div className="flex gap-2">
         <Boton type="button" variante="secundario" onClick={() => setFilas([...filas, { clave: '', valor: '' }])}>Agregar fila</Boton>
         <Boton type="submit">Guardar marcador</Boton>
@@ -347,8 +347,8 @@ function FormFinalizar({ partida, juego, alias, onError, onFinalizada }) {
   }
 
   return (
-    <form onSubmit={enviar} className="mt-4 space-y-4 border-t border-ink-700 pt-4">
-      <h3 className="font-semibold text-white">Finalizar partida</h3>
+    <form onSubmit={enviar} className="mt-4 space-y-4 border-t border-hairline pt-4">
+      <h3 className="font-semibold text-ink">Finalizar partida</h3>
       <div className="grid gap-3 sm:grid-cols-3">
         <Selector etiqueta="Resultado" value={resultado} onChange={(e) => setResultado(e.target.value)}>
           <option value="VICTORIA">Victoria</option>
@@ -358,8 +358,8 @@ function FormFinalizar({ partida, juego, alias, onError, onFinalizada }) {
         <Campo etiqueta="Duración en minutos (opcional)" type="number" min="1" value={duracion} onChange={(e) => setDuracion(e.target.value)} />
       </div>
       {filas.map((f, i) => (
-        <fieldset key={f.jugadorId} className="rounded-lg border border-ink-700 p-3">
-          <legend className="px-1 text-sm font-semibold text-white">{alias[f.jugadorId] || f.jugadorId}</legend>
+        <fieldset key={f.jugadorId} className="rounded-nested border border-hairline p-3">
+          <legend className="px-1 text-sm font-semibold text-ink">{alias[f.jugadorId] || f.jugadorId}</legend>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Selector etiqueta="Resultado individual" value={f.resultadoIndividual} onChange={(e) => cambiarFila(i, { resultadoIndividual: e.target.value })}>
               {RESULTADOS_INDIVIDUALES.map((r) => <option key={r} value={r}>{r.charAt(0) + r.slice(1).toLowerCase()}</option>)}

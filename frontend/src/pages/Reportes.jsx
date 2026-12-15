@@ -120,10 +120,10 @@ export default function Reportes() {
     <div>
       <Titulo accion={<Boton variante="secundario" onClick={vaciarCache}>Vaciar caché</Boton>}>Reportes</Titulo>
       <div className="space-y-4">
-        <div className="flex flex-wrap gap-1">
+        <div className="flex w-fit max-w-full flex-wrap gap-1 rounded-control bg-canvas p-1">
           {Object.entries(REPORTES).map(([k, r]) => (
             <button key={k} aria-pressed={k === clave} onClick={() => { setClave(k); setPagina(0) }}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium ${k === clave ? 'bg-accent text-white' : 'bg-ink-800 text-slate-400 hover:text-white'}`}>
+              className={`h-8 rounded-control px-3 text-sm font-medium transition-colors duration-150 ${k === clave ? 'bg-paper text-ink shadow-card' : 'text-mid-gray hover:text-ink'}`}>
               {r.titulo}
             </button>
           ))}
@@ -172,23 +172,23 @@ export default function Reportes() {
         {!filas ? (
           !error && <Cargando />
         ) : filas.length === 0 ? (
-          <p className="py-10 text-center text-slate-500">Sin datos para estos filtros.</p>
+          <p className="py-10 text-center text-mid-gray">Sin datos para estos filtros.</p>
         ) : (
           <Tarjeta className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-slate-400">
-                <tr>{rep.columnas.map(([t]) => <th key={t} className="p-2">{t}</th>)}</tr>
+              <thead className="text-caption font-medium uppercase text-mid-gray">
+                <tr>{rep.columnas.map(([t]) => <th key={t} className="px-2 py-2.5">{t}</th>)}</tr>
               </thead>
-              <tbody className="divide-y divide-ink-700">
+              <tbody className="divide-y divide-hairline">
                 {filas.map((r, i) => (
-                  <tr key={i}>{rep.columnas.map(([t, fn]) => <td key={t} className="p-2 text-slate-200">{fn(r)}</td>)}</tr>
+                  <tr key={i}>{rep.columnas.map(([t, fn]) => <td key={t} className="px-2 py-2.5 text-ink">{fn(r)}</td>)}</tr>
                 ))}
               </tbody>
             </table>
           </Tarjeta>
         )}
         {rep.paginado && valor?.totalPaginas > 1 && (
-          <div className="flex items-center justify-center gap-3 text-sm text-slate-400">
+          <div className="flex items-center justify-center gap-3 text-sm text-mid-gray">
             <Boton variante="secundario" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>Anterior</Boton>
             <span>Página {valor.pagina + 1} de {valor.totalPaginas} · {valor.totalElementos} partidas</span>
             <Boton variante="secundario" disabled={pagina + 1 >= valor.totalPaginas} onClick={() => setPagina(pagina + 1)}>Siguiente</Boton>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, mensajeError } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { Aviso, Boton, Campo, Cargando, Etiqueta, Selector, Tarjeta, Titulo } from '../components/ui'
+import { Aviso, Boton, Campo, Cargando, Etiqueta, Metrica, Selector, Subtitulo, Tarjeta, Titulo } from '../components/ui'
 
 const fecha = (d) => (d ? new Date(d).toLocaleDateString() : '—')
 
@@ -67,7 +67,7 @@ export default function EquipoDetalle() {
 
   return (
     <div className="space-y-6">
-      <Titulo accion={<Link to="/equipos" className="text-sm text-slate-400 hover:text-white">← Equipos</Link>}>
+      <Titulo accion={<Link to="/equipos" className="text-sm text-mid-gray underline-offset-4 hover:text-ink hover:underline">← Equipos</Link>}>
         {equipo.nombre}
       </Titulo>
       <Aviso>{error}</Aviso>
@@ -76,16 +76,16 @@ export default function EquipoDetalle() {
       <Tarjeta>
         <div className="flex flex-wrap items-center gap-3">
           <Etiqueta>{equipo.tag}</Etiqueta>
-          <span className="text-slate-400">{equipo.pais}</span>
-          <span className="text-slate-400">Capitán: <span className="text-gold">{nombre(equipo.capitanId)}</span></span>
-          <span className="text-slate-500">Creado {fecha(equipo.fechaCreacion)}</span>
+          <span className="text-mid-gray">{equipo.pais}</span>
+          <span className="text-mid-gray">Capitán: <span className="font-medium text-ink">{nombre(equipo.capitanId)}</span></span>
+          <span className="text-mid-gray">Creado {fecha(equipo.fechaCreacion)}</span>
         </div>
         {usuario && !esMiembro && !yaSolicito && (
           <Boton className="mt-4" onClick={() => accion(() => api.post(`/equipos/${id}/solicitudes`), 'Solicitud enviada')}>
             Solicitar ingreso
           </Boton>
         )}
-        {yaSolicito && <p className="mt-4 text-sm text-gold">Tu solicitud está pendiente.</p>}
+        {yaSolicito && <p className="mt-4 text-sm font-medium text-ink">Tu solicitud está pendiente.</p>}
       </Tarjeta>
 
       {stats && (
@@ -97,23 +97,22 @@ export default function EquipoDetalle() {
             ['Torneos ganados', stats.torneosGanados],
           ].map(([k, v]) => (
             <Tarjeta key={k}>
-              <p className="text-sm text-slate-400">{k}</p>
-              <p className="text-3xl font-extrabold text-gold">{v ?? 0}</p>
+              <Metrica etiqueta={k} valor={v ?? 0} />
             </Tarjeta>
           ))}
         </div>
       )}
 
       <Tarjeta>
-        <h2 className="mb-3 text-xl font-bold text-white">Miembros</h2>
-        {activos.length === 0 && <p className="text-slate-500">Sin miembros activos.</p>}
-        <ul className="divide-y divide-ink-700">
+        <Subtitulo className="mb-3">Miembros</Subtitulo>
+        {activos.length === 0 && <p className="text-sm text-mid-gray">Sin miembros activos.</p>}
+        <ul className="divide-y divide-hairline">
           {activos.map((m) => (
-            <li key={m.jugadorId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <li key={m.jugadorId} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
               <span>
-                <Link to={`/jugadores/${m.jugadorId}`} className="font-medium text-white hover:text-gold">{nombre(m.jugadorId)}</Link>
-                <span className="ml-2 text-sm text-slate-400">{m.rol}</span>
-                <span className="ml-2 text-xs text-slate-500">desde {fecha(m.fechaIngreso)}</span>
+                <Link to={`/jugadores/${m.jugadorId}`} className="font-medium text-ink underline-offset-4 hover:underline">{nombre(m.jugadorId)}</Link>
+                <span className="ml-2 text-sm text-mid-gray">{m.rol}</span>
+                <span className="ml-2 text-sm text-mid-gray">desde {fecha(m.fechaIngreso)}</span>
               </span>
               {esCapitan && m.jugadorId !== equipo.capitanId && (
                 <span className="flex gap-2">
@@ -131,7 +130,7 @@ export default function EquipoDetalle() {
 
         {esCapitan && (
           <form
-            className="mt-4 grid gap-3 border-t border-ink-700 pt-4 sm:grid-cols-3"
+            className="mt-4 grid gap-3 border-t border-hairline pt-4 sm:grid-cols-3"
             onSubmit={(ev) => {
               ev.preventDefault()
               accion(() => api.post(`/equipos/${id}/miembros`, nuevo), 'Miembro agregado')
@@ -150,16 +149,16 @@ export default function EquipoDetalle() {
       </Tarjeta>
 
       <Tarjeta>
-        <h2 className="mb-3 text-xl font-bold text-white">Solicitudes de ingreso</h2>
+        <Subtitulo className="mb-3">Solicitudes de ingreso</Subtitulo>
         {pendientes.length === 0 ? (
-          <p className="text-slate-500">No hay solicitudes pendientes.</p>
+          <p className="text-sm text-mid-gray">No hay solicitudes pendientes.</p>
         ) : (
-          <ul className="divide-y divide-ink-700">
+          <ul className="divide-y divide-hairline">
             {pendientes.map((s) => (
-              <li key={s.jugadorId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <li key={s.jugadorId} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <span>
-                  <span className="font-medium text-white">{nombre(s.jugadorId)}</span>
-                  <span className="ml-2 text-xs text-slate-500">{fecha(s.fechaSolicitud)}</span>
+                  <span className="font-medium text-ink">{nombre(s.jugadorId)}</span>
+                  <span className="ml-2 text-sm text-mid-gray">{fecha(s.fechaSolicitud)}</span>
                 </span>
                 {esCapitan && (
                   <span className="flex gap-2">
@@ -174,18 +173,18 @@ export default function EquipoDetalle() {
       </Tarjeta>
 
       <Tarjeta>
-        <h2 className="mb-3 text-xl font-bold text-white">Historial de miembros</h2>
+        <Subtitulo className="mb-3">Historial de miembros</Subtitulo>
         {historial.length === 0 ? (
-          <p className="text-slate-500">Sin historial.</p>
+          <p className="text-sm text-mid-gray">Sin historial.</p>
         ) : (
           <table className="w-full text-left text-sm">
-            <thead className="text-slate-400">
-              <tr><th className="py-1">Jugador</th><th>Rol</th><th>Ingreso</th><th>Salida</th></tr>
+            <thead className="text-caption font-medium text-mid-gray uppercase">
+              <tr><th className="py-2.5 font-medium">Jugador</th><th className="font-medium">Rol</th><th className="font-medium">Ingreso</th><th className="font-medium">Salida</th></tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-hairline">
               {historial.map((m, i) => (
-                <tr key={i} className="border-t border-ink-700">
-                  <td className="py-1.5 text-white">{nombre(m.jugadorId)}</td>
+                <tr key={i}>
+                  <td className="py-2.5 text-ink">{nombre(m.jugadorId)}</td>
                   <td>{m.rol}</td>
                   <td>{fecha(m.fechaIngreso)}</td>
                   <td>{fecha(m.fechaSalida)}</td>

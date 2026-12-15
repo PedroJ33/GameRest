@@ -68,13 +68,13 @@ export default function AvisoSesion() {
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-b border-amber-500/30 bg-amber-500/10 px-6 py-2 text-center text-sm text-amber-300"
+      className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-b border-hairline bg-paper px-6 py-2 text-center text-sm text-ink"
     >
-      <span>Tu sesión expira en {formato(restantes)}. Guarda tu trabajo.</span>
+      <span><span aria-hidden="true" className="mr-2 inline-block size-1.5 -translate-y-px rounded-full bg-ember" />Tu sesión expira en <strong className="font-semibold tabular-nums">{formato(restantes)}</strong>. Guarda tu trabajo.</span>
       <button
         type="button"
         onClick={cerrar}
-        className="rounded-lg border border-amber-500/40 px-3 py-1 font-medium text-amber-200 hover:bg-amber-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        className="h-8 rounded-control bg-ink px-3 font-medium text-paper transition-colors duration-150 hover:bg-ink-soft/85"
       >
         Cerrar sesión
       </button>

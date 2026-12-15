@@ -77,15 +77,15 @@ export default function Jugadores() {
       {jugadores === null ? (
         <Cargando />
       ) : jugadores.length === 0 ? (
-        <p className="py-10 text-center text-slate-500">No hay jugadores.</p>
+        <p className="py-10 text-center text-sm text-mid-gray">No hay jugadores.</p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {jugadores.map((j) => (
             <Link key={j.id} to={`/jugadores/${j.id}`}>
-              <Tarjeta className="h-full transition hover:border-accent">
-                <h2 className="text-lg font-bold text-white">{j.alias}</h2>
-                <p className="text-sm text-slate-400">{j.pais || 'Sin país'}</p>
-                <p className="mt-2 text-sm text-gold">
+              <Tarjeta className="h-full transition-colors hover:border-ink">
+                <h2 className="text-lg font-semibold tracking-[-0.01em] text-ink">{j.alias}</h2>
+                <p className="text-sm text-mid-gray">{j.pais || 'Sin país'}</p>
+                <p className="mt-2 text-sm font-medium text-ink-soft">
                   Nivel {j.estadisticas?.nivel ?? 1} · {j.estadisticas?.partidasJugadas ?? 0} partidas
                 </p>
                 <div className="mt-3 flex flex-wrap gap-1">

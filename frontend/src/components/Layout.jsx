@@ -3,54 +3,86 @@ import { useAuth } from '../lib/auth'
 import AvisoSesion from './AvisoSesion'
 import { Boton } from './ui'
 
-const enlaces = [
-  ['/', 'Dashboard'],
-  ['/videojuegos', 'Videojuegos'],
-  ['/jugadores', 'Jugadores'],
-  ['/equipos', 'Equipos'],
-  ['/torneos', 'Torneos'],
-  ['/partidas', 'Partidas'],
-  ['/en-curso', 'En curso'],
-  ['/emparejamiento', 'Emparejar'],
-  ['/temporadas', 'Temporadas'],
-  ['/rankings', 'Rankings'],
-  ['/reportes', 'Reportes'],
-  ['/logros', 'Logros'],
+const grupos = [
+  ['General', [['/', 'Dashboard']]],
+  ['Catálogo', [['/videojuegos', 'Videojuegos'], ['/jugadores', 'Jugadores'], ['/equipos', 'Equipos']]],
+  ['Competición', [['/torneos', 'Torneos'], ['/partidas', 'Partidas'], ['/en-curso', 'En curso'], ['/emparejamiento', 'Emparejar'], ['/temporadas', 'Temporadas']]],
+  ['Análisis', [['/rankings', 'Rankings'], ['/reportes', 'Reportes'], ['/logros', 'Logros']]],
 ]
+const enlaces = grupos.flatMap(([, items]) => items)
+
+const claseEnlace = ({ isActive }) =>
+  `block shrink-0 rounded-control px-3 py-1.5 text-sm font-medium transition-colors duration-150 ${
+    isActive ? 'bg-paper text-ink shadow-card' : 'text-mid-gray hover:bg-canvas hover:text-ink'
+  }`
+
+export const Marca = ({ className = '' }) => (
+  <span className={`inline-flex items-center gap-2 text-base font-semibold tracking-[-0.025em] text-ink ${className}`}>
+    <span aria-hidden="true" className="size-2.5 rounded-[3px] bg-ember" />
+    GameRest
+  </span>
+)
 
 // Ruta protegida: sin sesión redirige al login.
 export default function Layout() {
   const { usuario, logout } = useAuth()
   if (!usuario) return <Navigate to="/login" replace />
+
+  const cuenta = (
+    <div className="flex items-center gap-2">
+      <NavLink
+        to={`/jugadores/${usuario.id}`}
+        className="flex min-w-0 items-center gap-2 rounded-control px-2 py-1.5 text-sm font-medium text-ink hover:bg-canvas"
+      >
+        <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-ink text-caption font-semibold text-paper uppercase">
+          {usuario.alias?.[0]}
+        </span>
+        <span className="truncate">{usuario.alias}</span>
+      </NavLink>
+      <Boton variante="contorno" onClick={logout} className="ml-auto h-8 px-3">Salir</Boton>
+    </div>
+  )
+
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-10 border-b border-ink-700 bg-ink-900/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
-          <span className="mr-auto text-xl font-black md:mr-0 tracking-wider text-accent-hover">GAMEREST</span>
-          <nav aria-label="Principal" className="order-last -mx-6 flex w-[calc(100%+3rem)] gap-1 overflow-x-auto px-6 pb-1 md:order-none md:mx-0 md:w-auto md:flex-1 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
+    <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
+      {/* Escritorio: barra lateral */}
+      <aside className="sticky top-0 hidden h-screen flex-col border-r border-hairline bg-surface-alt px-3 py-5 lg:flex">
+        <Marca className="px-3" />
+        <nav aria-label="Principal" className="mt-8 flex-1 space-y-6 overflow-y-auto">
+          {grupos.map(([nombre, items]) => (
+            <div key={nombre}>
+              <p className="px-3 pb-1.5 text-caption font-medium text-mid-gray uppercase">{nombre}</p>
+              <ul className="space-y-0.5">
+                {items.map(([to, texto]) => (
+                  <li key={to}>
+                    <NavLink to={to} end={to === '/'} className={claseEnlace}>{texto}</NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+        <div className="border-t border-hairline pt-3">{cuenta}</div>
+      </aside>
+
+      <div className="min-w-0">
+        {/* Móvil y tableta: barra superior con menú desplazable */}
+        <header className="sticky top-0 z-10 border-b border-hairline bg-surface-alt/90 backdrop-blur lg:hidden">
+          <div className="flex items-center justify-between gap-3 px-4 pt-3 sm:px-6">
+            <Marca />
+            {cuenta}
+          </div>
+          <nav aria-label="Principal" className="flex gap-1 overflow-x-auto px-4 py-2 [scrollbar-width:none] sm:px-6">
             {enlaces.map(([to, texto]) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === '/'}
-                className={({ isActive }) =>
-                  `shrink-0 rounded-lg px-2 py-1.5 text-sm font-medium ${isActive ? 'bg-accent text-white' : 'text-slate-400 hover:text-white'}`
-                }
-              >
-                {texto}
-              </NavLink>
+              <NavLink key={to} to={to} end={to === '/'} className={claseEnlace}>{texto}</NavLink>
             ))}
           </nav>
-          <NavLink to={`/jugadores/${usuario.id}`} className="text-sm text-slate-300 hover:text-white">
-            {usuario.alias}
-          </NavLink>
-          <Boton variante="secundario" onClick={logout}>Salir</Boton>
-        </div>
-      </header>
-      <AvisoSesion />
-      <main className="mx-auto max-w-6xl px-6 py-8">
-        <Outlet />
-      </main>
+        </header>
+        <AvisoSesion />
+        <main className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
+          <Outlet />
+        </main>
+      </div>
     </div>
   )
 }

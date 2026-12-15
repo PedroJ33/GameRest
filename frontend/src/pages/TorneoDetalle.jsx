@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { api, mensajeError } from '../lib/api'
-import { Titulo, Tarjeta, Boton, Campo, Selector, Aviso, Etiqueta, Cargando } from '../components/ui'
+import { Titulo, Subtitulo, Tarjeta, Bloque, Boton, Campo, Selector, Aviso, Etiqueta, Cargando } from '../components/ui'
 
 export default function TorneoDetalle() {
   const { id } = useParams()
@@ -70,7 +70,7 @@ export default function TorneoDetalle() {
 
   return (
     <div className="space-y-6">
-      <Titulo accion={<Link to="/torneos" className="text-sm text-slate-400 hover:text-white">← Torneos</Link>}>
+      <Titulo accion={<Link to="/torneos" className="text-sm text-ink underline-offset-4 hover:underline">← Torneos</Link>}>
         {t.nombre}
       </Titulo>
       <Aviso>{error}</Aviso>
@@ -79,10 +79,10 @@ export default function TorneoDetalle() {
       <Tarjeta>
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <Etiqueta>{t.estado}</Etiqueta>
-          <span className="text-sm text-slate-400">{t.formato} · {t.tipo}</span>
-          <span className="text-sm text-slate-400">{t.fechaInicio} → {t.fechaFin}</span>
+          <span className="text-sm text-mid-gray">{t.formato} · {t.tipo}</span>
+          <span className="text-sm text-mid-gray">{t.fechaInicio} → {t.fechaFin}</span>
         </div>
-        {t.ganadorId && <p className="mb-3 font-semibold text-gold">Campeón: {nom(t.ganadorId)}</p>}
+        {t.ganadorId && <p className="mb-3 font-semibold text-ink">Campeón: {nom(t.ganadorId)}</p>}
         <div className="flex flex-wrap items-end gap-3">
           {insc && (
             <Boton onClick={() => accion(() => api.post(`${base}/iniciar`), 'Torneo iniciado')}>Iniciar</Boton>
@@ -104,7 +104,7 @@ export default function TorneoDetalle() {
           )}
           {(insc || enCurso) && (
             <Boton
-              variante="secundario"
+              variante="peligro"
               onClick={() => confirm('¿Cancelar el torneo?') && accion(() => api.post(`${base}/cancelar`), 'Torneo cancelado')}
             >
               Cancelar torneo
@@ -130,11 +130,11 @@ export default function TorneoDetalle() {
       </Tarjeta>
 
       <Tarjeta>
-        <h2 className="mb-3 text-xl font-bold text-white">Inscritos ({t.inscritos.length})</h2>
-        {t.inscritos.length === 0 && <p className="text-sm text-slate-500">Sin inscritos.</p>}
-        <ul className="mb-4 divide-y divide-ink-700">
+        <Subtitulo className="mb-3">Inscritos ({t.inscritos.length})</Subtitulo>
+        {t.inscritos.length === 0 && <p className="text-sm text-mid-gray">Sin inscritos.</p>}
+        <ul className="mb-4 divide-y divide-hairline">
           {t.inscritos.map((p) => (
-            <li key={p} className="flex items-center justify-between py-2 text-sm text-slate-200">
+            <li key={p} className="flex items-center justify-between py-2.5 text-sm text-ink">
               {nom(p)}
               {insc && (
                 <Boton variante="secundario" onClick={() => accion(() => api.delete(`${base}/inscritos/${p}`))}>
@@ -174,24 +174,24 @@ export default function TorneoDetalle() {
       </Tarjeta>
 
       <Tarjeta>
-        <h2 className="mb-3 text-xl font-bold text-white">Fases y enfrentamientos</h2>
-        {(!t.fases || t.fases.length === 0) && <p className="text-sm text-slate-500">Sin fases.</p>}
+        <Subtitulo className="mb-3">Fases y enfrentamientos</Subtitulo>
+        {(!t.fases || t.fases.length === 0) && <p className="text-sm text-mid-gray">Sin fases.</p>}
         {t.fases?.map((fase) => (
           <div key={fase.orden} className="mb-5">
-            <h3 className="mb-2 font-semibold text-gold">{fase.orden}. {fase.nombre}</h3>
+            <h3 className="mb-2 font-semibold text-ink">{fase.orden}. {fase.nombre}</h3>
             <div className="space-y-2">
               {fase.enfrentamientos.map((en) => {
                 const k = `${fase.orden}-${en.numero}`
                 const ruta = `${base}/fases/${fase.orden}/enfrentamientos/${en.numero}`
                 return (
-                  <div key={k} className="rounded-lg border border-ink-700 bg-ink-900 p-3 text-sm">
-                    <p className="text-white">
-                      #{en.numero} {nom(en.participanteAId)} <span className="text-slate-500">vs</span> {nom(en.participanteBId)}
+                  <Bloque key={k} className="text-sm">
+                    <p className="text-ink">
+                      #{en.numero} {nom(en.participanteAId)} <span className="text-mid-gray">vs</span> {nom(en.participanteBId)}
                     </p>
                     {en.ganadorId ? (
-                      <p className="mt-1 text-gold">
+                      <p className="mt-1 font-semibold text-ink">
                         Ganador: {nom(en.ganadorId)}
-                        {en.partidaId && <span className="text-slate-500"> (partida {en.partidaId})</span>}
+                        {en.partidaId && <span className="text-mid-gray"> (partida {en.partidaId})</span>}
                       </p>
                     ) : (
                       enCurso && (
@@ -230,7 +230,7 @@ export default function TorneoDetalle() {
                         </div>
                       )
                     )}
-                  </div>
+                  </Bloque>
                 )
               })}
             </div>
@@ -239,7 +239,7 @@ export default function TorneoDetalle() {
 
         {enCurso && (
           <form
-            className="mt-4 space-y-3 border-t border-ink-700 pt-4"
+            className="mt-4 space-y-3 border-t border-hairline pt-4"
             onSubmit={(e) => {
               e.preventDefault()
               accion(async () => {
@@ -252,7 +252,7 @@ export default function TorneoDetalle() {
               }, 'Fase creada')
             }}
           >
-            <h3 className="font-semibold text-white">Nueva fase</h3>
+            <h3 className="font-semibold text-ink">Nueva fase</h3>
             <Campo etiqueta="Nombre de la fase" required value={faseNombre} onChange={(e) => setFaseNombre(e.target.value)} />
             {pares.map((p, i) => (
               <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-3">
@@ -284,27 +284,27 @@ export default function TorneoDetalle() {
 
       {!insc && (
         <Tarjeta>
-          <h2 className="mb-3 text-xl font-bold text-white">Clasificación</h2>
+          <Subtitulo className="mb-3">Clasificación</Subtitulo>
           {clasif.length === 0 ? (
-            <p className="text-sm text-slate-500">Sin datos todavía.</p>
+            <p className="text-sm text-mid-gray">Sin datos todavía.</p>
           ) : (
             <table className="w-full text-left text-sm">
-              <thead className="text-slate-400">
+              <thead className="text-caption font-medium uppercase text-mid-gray">
                 <tr>
-                  <th className="py-2">#</th><th>Participante</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>Dif</th><th>Pts</th>
+                  <th className="py-2.5 font-medium">#</th><th>Participante</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>Dif</th><th>Pts</th>
                 </tr>
               </thead>
-              <tbody className="text-slate-200">
+              <tbody className="divide-y divide-hairline text-ink">
                 {clasif.map((c) => (
-                  <tr key={c.participanteId} className="border-t border-ink-700">
-                    <td className="py-2">{c.posicion}</td>
+                  <tr key={c.participanteId} className="border-t border-hairline">
+                    <td className="py-2.5">{c.posicion}</td>
                     <td>{nom(c.participanteId)}</td>
                     <td>{c.jugados}</td>
                     <td>{c.ganados}</td>
                     <td>{c.empatados}</td>
                     <td>{c.perdidos}</td>
                     <td>{c.diferencia}</td>
-                    <td className="font-semibold text-gold">{c.puntos}</td>
+                    <td className="font-semibold tabular-nums">{c.puntos}</td>
                   </tr>
                 ))}
               </tbody>
