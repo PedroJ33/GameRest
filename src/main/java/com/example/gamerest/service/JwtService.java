@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.UUID;
 
 @Service
 public class JwtService {
@@ -34,6 +35,7 @@ public class JwtService {
                 new Date(fechaActual.getTime() + EXPIRATION_TIME);
 
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(jugadorId)
                 .claim("correo", correo)
                 .issuedAt(fechaActual)
@@ -45,6 +47,11 @@ public class JwtService {
     // Extraer ID del jugador
     public String extraerJugadorId(String token) {
         return extraerClaims(token).getSubject();
+    }
+
+    // Id único del token (jti): identifica la sesión en Redis (J-04)
+    public String extraerSesionId(String token) {
+        return extraerClaims(token).getId();
     }
 
     // Validar token
