@@ -1,5 +1,6 @@
 import { NavLink, Navigate, Outlet } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
+import AvisoSesion from './AvisoSesion'
 import { Boton } from './ui'
 
 const enlaces = [
@@ -9,6 +10,8 @@ const enlaces = [
   ['/equipos', 'Equipos'],
   ['/torneos', 'Torneos'],
   ['/partidas', 'Partidas'],
+  ['/en-curso', 'En curso'],
+  ['/emparejamiento', 'Emparejar'],
   ['/temporadas', 'Temporadas'],
   ['/rankings', 'Rankings'],
   ['/reportes', 'Reportes'],
@@ -44,6 +47,7 @@ export default function Layout() {
           <Boton variante="secundario" onClick={logout}>Salir</Boton>
         </div>
       </header>
+      <AvisoSesion />
       <main className="mx-auto max-w-6xl px-6 py-8">
         <Outlet />
       </main>
