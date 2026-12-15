@@ -17,6 +17,7 @@ import Partidas from './pages/Partidas'
 import Logros from './pages/Logros'
 import Rankings from './pages/Rankings'
 import Reportes from './pages/Reportes'
+import Temporadas from './pages/Temporadas'
 
 export default function App() {
   return (
@@ -37,6 +38,7 @@ export default function App() {
         <Route path="torneos/nuevo" element={<TorneoForm />} />
         <Route path="torneos/:id" element={<TorneoDetalle />} />
         <Route path="partidas" element={<Partidas />} />
+        <Route path="temporadas" element={<Temporadas />} />
         <Route path="rankings" element={<Rankings />} />
         <Route path="reportes" element={<Reportes />} />
         <Route path="logros" element={<Logros />} />

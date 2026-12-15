@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import api, { mensajeError } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import EvolucionJugador from '../components/EvolucionJugador'
 import { Aviso, Boton, Campo, Cargando, Etiqueta, Tarjeta, Titulo } from '../components/ui'
 
 const lista = (t) => t.split(',').map((s) => s.trim()).filter(Boolean)
@@ -9,7 +10,7 @@ const lista = (t) => t.split(',').map((s) => s.trim()).filter(Boolean)
 function Dato({ etiqueta, valor }) {
   return (
     <div>
-      <p className="text-2xl font-extrabold text-gold">{valor ?? 0}</p>
+      <p className="text-2xl font-extrabold text-gold">{Math.round((valor ?? 0) * 100) / 100}</p>
       <p className="text-xs text-slate-400">{etiqueta}</p>
     </div>
   )
@@ -181,6 +182,8 @@ export default function JugadorPerfil() {
           <Dato etiqueta="Torneos ganados" valor={est.torneosGanados} />
         </div>
       </Tarjeta>
+
+      <EvolucionJugador jugadorId={id} />
 
       <Tarjeta>
         <h2 className="mb-4 text-lg font-bold text-white">Logros</h2>
