@@ -120,7 +120,7 @@ export default function Reportes() {
       <div className="space-y-4">
         <div className="flex flex-wrap gap-1">
           {Object.entries(REPORTES).map(([k, r]) => (
-            <button key={k} onClick={() => { setClave(k); setPagina(0) }}
+            <button key={k} aria-pressed={k === clave} onClick={() => { setClave(k); setPagina(0) }}
               className={`rounded-lg px-3 py-1.5 text-sm font-medium ${k === clave ? 'bg-accent text-white' : 'bg-ink-800 text-slate-400 hover:text-white'}`}>
               {r.titulo}
             </button>
