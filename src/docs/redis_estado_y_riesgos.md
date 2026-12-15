@@ -67,7 +67,7 @@ docker run -d --name gamerest-redis -p 6379:6379 redis:7-alpine
 2. **Actualizar un ranking:** registrar una partida `FINALIZADA` y consultar `GET /api/rankings/videojuego/{id}`; el ganador suma 3 puntos. `POST .../reconstruir` devuelve los mismos puntos calculados desde MongoDB.
 3. **Consultar una partida en curso:** `POST /api/partidas/en-curso`, luego `PUT .../marcador` y `GET /api/partidas/en-curso/{id}` (muestra el marcador y el tiempo transcurrido). En Redis: `GET partida_en_curso:{id}` y `TTL partida_en_curso:{id}`.
 4. **Expiración de sesiones:** arrancar con `SESION_DURACION=PT10S`, iniciar sesión, consultar `GET /api/jugadores/sesion` (`expiraEnSegundos`), esperar 10 s y repetir: 401 `La sesión expiró o fue cerrada`. `POST /api/jugadores/logout` produce el mismo 401 de inmediato.
-5. **Probar la caché** (con los reportes de J-07 a J-15): pedir dos veces el mismo reporte; la primera respuesta trae `X-Cache: MISS` y la segunda `X-Cache: HIT`. Registrar una partida y volver a pedirlo: `MISS` otra vez.
+5. **Probar la caché** (ver `reportes_estado_y_pruebas.md`): pedir dos veces el mismo reporte; la primera respuesta trae `X-Cache: MISS` y la segunda `X-Cache: HIT`. Registrar una partida y volver a pedirlo: `MISS` otra vez.
 
 Pruebas unitarias: `SesionServiceTest`, `RankingServiceTest`, `PartidaEnCursoServiceTest`, `EmparejamientoServiceTest`, `ReporteCacheTest` y casos nuevos en `JwtAuthenticationFilterTest`. También se probó de punta a punta con MongoDB y Redis locales en Docker.
 
@@ -80,7 +80,7 @@ Pruebas unitarias: `SesionServiceTest`, `RankingServiceTest`, `PartidaEnCursoSer
 
 ## Pendiente
 
-- J-07 a J-15: los nueve reportes (`/api/reportes/...`), que usan la caché de J-06.
+- J-07 a J-15: en la rama `feature/reportes` (ver `reportes_estado_y_pruebas.md`).
 - J-16 y J-17: integración con el frontend y gráficas (cuando exista el frontend).
 - J-18: informe de pruebas integrales.
 
