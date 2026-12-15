@@ -106,8 +106,8 @@ export default function Reportes() {
     setError('')
     try {
       const { data } = await api.delete('/reportes/cache')
-      setAviso(`Caché vaciada (${data.reportesBorrados} reportes).`)
       cargar()
+      setAviso(`Caché vaciada (${data.reportesBorrados} reportes).`)
     } catch (e) {
       setError(mensajeError(e))
     }
