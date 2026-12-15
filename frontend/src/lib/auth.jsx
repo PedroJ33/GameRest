@@ -14,7 +14,9 @@ export function AuthProvider({ children }) {
     localStorage.setItem('usuario', JSON.stringify(data.jugador))
     setUsuario(data.jugador)
   }
-  const logout = () => {
+  // Cierra la sesión también en Redis; si falla (ya vencida) igual se limpia lo local.
+  const logout = async () => {
+    await api.post('/jugadores/logout').catch(() => {})
     localStorage.removeItem('token')
     localStorage.removeItem('usuario')
     setUsuario(null)

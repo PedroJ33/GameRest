@@ -9,6 +9,8 @@ const enlaces = [
   ['/equipos', 'Equipos'],
   ['/torneos', 'Torneos'],
   ['/partidas', 'Partidas'],
+  ['/rankings', 'Rankings'],
+  ['/reportes', 'Reportes'],
   ['/logros', 'Logros'],
 ]
 
