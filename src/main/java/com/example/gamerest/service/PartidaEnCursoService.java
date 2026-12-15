@@ -29,7 +29,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -240,7 +239,7 @@ public class PartidaEnCursoService {
                 inicio,
                 duracion,
                 partida.modo(),
-                Objects.requireNonNullElse(request.mapa(), partida.mapa()),
+                request.mapa() != null ? request.mapa() : partida.mapa(),
                 request.resultado(),
                 Partida.EstadoPartida.FINALIZADA,
                 participantes
