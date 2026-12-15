@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import api, { mensajeError } from '../lib/api'
-import { Aviso, Cargando, Selector, Tarjeta } from './ui'
+import { Aviso, Cargando, Selector, Subtitulo, Tarjeta } from './ui'
+import { EJE, LEYENDA, REJILLA, SERIE, SERIE_2, TOOLTIP } from '../lib/grafica'
 
 const metricas = (m) => Object.entries(m || {}).map(([k, v]) => `${k}: ${v}`).join(' · ') || '—'
 const variacion = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${v}%`)
@@ -30,7 +31,7 @@ export default function EvolucionJugador({ jugadorId }) {
   return (
     <Tarjeta>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <h2 className="text-lg font-bold text-white">Evolución por temporada</h2>
+        <Subtitulo>Evolución por temporada</Subtitulo>
         <div className="w-full sm:w-64">
           <Selector etiqueta="Videojuego" value={juego} onChange={(e) => setJuego(e.target.value)}>
             <option value="">Todos</option>
@@ -42,40 +43,40 @@ export default function EvolucionJugador({ jugadorId }) {
       {!datos ? (
         !error && <Cargando />
       ) : datos.length === 0 ? (
-        <p className="text-sm text-slate-500">Sin partidas registradas{juego ? ' en este videojuego' : ''}.</p>
+        <p className="text-sm text-mid-gray">Sin partidas registradas{juego ? ' en este videojuego' : ''}.</p>
       ) : (
         <>
           <div role="img" aria-label="Gráfica de porcentaje de victorias y puntaje de habilidad por temporada">
             <ResponsiveContainer width="100%" height={260}>
               <ComposedChart data={datos}>
-                <CartesianGrid stroke="#334155" strokeDasharray="3 3" />
-                <XAxis dataKey="nombre" stroke="#94a3b8" fontSize={12} />
-                <YAxis yAxisId="pct" domain={[0, 100]} unit="%" stroke="#94a3b8" fontSize={12} />
-                <YAxis yAxisId="hab" orientation="right" stroke="#fbbf24" fontSize={12} hide={!hayPuntaje} />
-                <Tooltip contentStyle={{ background: '#17142a', border: '1px solid #241f3f' }} />
-                <Legend />
-                <Bar yAxisId="pct" dataKey="porcentajeVictorias" name="% victorias" fill="#8b5cf6" maxBarSize={64} isAnimationActive={false} />
-                <Line yAxisId="hab" type="monotone" dataKey="puntajeHabilidad" name="Puntaje de habilidad" stroke="#fbbf24" strokeWidth={2} connectNulls isAnimationActive={false} />
+                <CartesianGrid {...REJILLA} />
+                <XAxis dataKey="nombre" {...EJE} />
+                <YAxis yAxisId="pct" domain={[0, 100]} unit="%" {...EJE} />
+                <YAxis yAxisId="hab" orientation="right" {...EJE} hide={!hayPuntaje} />
+                <Tooltip {...TOOLTIP} />
+                <Legend {...LEYENDA} />
+                <Bar yAxisId="pct" dataKey="porcentajeVictorias" name="% victorias" fill={SERIE_2} radius={[4, 4, 0, 0]} maxBarSize={64} isAnimationActive={false} />
+                <Line yAxisId="hab" type="monotone" dataKey="puntajeHabilidad" name="Puntaje de habilidad" stroke={SERIE} strokeWidth={2} connectNulls isAnimationActive={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-slate-400">
+              <thead className="text-caption font-medium uppercase text-mid-gray">
                 <tr>
-                  <th className="p-2">Temporada</th><th className="p-2">Partidas</th><th className="p-2">V</th><th className="p-2">E</th><th className="p-2">D</th>
-                  <th className="p-2">% victorias</th><th className="p-2">Variación</th><th className="p-2">Habilidad</th><th className="p-2">Métricas promedio</th>
+                  <th className="px-2 py-2.5">Temporada</th><th className="px-2 py-2.5">Partidas</th><th className="px-2 py-2.5">V</th><th className="px-2 py-2.5">E</th><th className="px-2 py-2.5">D</th>
+                  <th className="px-2 py-2.5">% victorias</th><th className="px-2 py-2.5">Variación</th><th className="px-2 py-2.5">Habilidad</th><th className="px-2 py-2.5">Métricas promedio</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-ink-700">
+              <tbody className="divide-y divide-hairline">
                 {datos.map((t) => (
                   <tr key={t.temporadaId}>
-                    <td className="p-2 font-semibold text-white">{t.nombre}</td>
-                    <td className="p-2">{t.partidas}</td><td className="p-2">{t.victorias}</td><td className="p-2">{t.empates}</td><td className="p-2">{t.derrotas}</td>
-                    <td className="p-2">{t.porcentajeVictorias}%</td>
-                    <td className={`p-2 ${t.variacionPorcentaje > 0 ? 'text-emerald-400' : t.variacionPorcentaje < 0 ? 'text-red-400' : ''}`}>{variacion(t.variacionPorcentaje)}</td>
-                    <td className="p-2 text-gold">{t.puntajeHabilidad ?? '—'}</td>
-                    <td className="p-2 text-slate-400">{metricas(t.metricasPromedio)}</td>
+                    <td className="px-2 py-2.5 font-semibold text-ink">{t.nombre}</td>
+                    <td className="px-2 py-2.5">{t.partidas}</td><td className="px-2 py-2.5">{t.victorias}</td><td className="px-2 py-2.5">{t.empates}</td><td className="px-2 py-2.5">{t.derrotas}</td>
+                    <td className="px-2 py-2.5">{t.porcentajeVictorias}%</td>
+                    <td className={`px-2 py-2.5 ${t.variacionPorcentaje > 0 ? 'text-ink' : t.variacionPorcentaje < 0 ? 'text-mid-gray' : ''}`}>{variacion(t.variacionPorcentaje)}</td>
+                    <td className="px-2 py-2.5 font-semibold text-ink tabular-nums">{t.puntajeHabilidad ?? '—'}</td>
+                    <td className="px-2 py-2.5 text-mid-gray">{metricas(t.metricasPromedio)}</td>
                   </tr>
                 ))}
               </tbody>

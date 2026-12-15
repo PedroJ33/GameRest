@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import api, { mensajeError } from '../lib/api'
-import { Aviso, Boton, Campo, Cargando, Selector, Tarjeta, Titulo } from '../components/ui'
+import { Aviso, Bloque, Boton, Campo, Cargando, Selector, Subtitulo, Tarjeta, Titulo } from '../components/ui'
 
 const participanteVacio = () => ({ jugadorId: '', equipoId: '', personaje: '', resultadoIndividual: '', metricas: {} })
 
@@ -41,7 +41,7 @@ function Historial({ jugadores, equipos, videojuegos, refresco }) {
 
   return (
     <Tarjeta>
-      <h2 className="mb-4 text-lg font-bold text-white">Historial</h2>
+      <Subtitulo className="mb-4">Historial</Subtitulo>
       <div className="mb-4 grid gap-3 md:grid-cols-3">
         <Selector etiqueta="Ver por" value={alcance} onChange={(e) => { setAlcance(e.target.value); setEntidad(''); setPagina(0) }}>
           <option value="jugador">Jugador</option>
@@ -63,25 +63,25 @@ function Historial({ jugadores, equipos, videojuegos, refresco }) {
       </div>
       <Aviso>{error}</Aviso>
       {!datos ? (
-        <p className="py-6 text-center text-slate-500">Selecciona un filtro para ver partidas.</p>
+        <p className="py-6 text-center text-mid-gray">Selecciona un filtro para ver partidas.</p>
       ) : datos.content.length === 0 ? (
-        <p className="py-6 text-center text-slate-500">Sin partidas.</p>
+        <p className="py-6 text-center text-mid-gray">Sin partidas.</p>
       ) : (
         <>
           <ul className="space-y-3">
             {datos.content.map((p) => (
-              <li key={p.id} className="rounded-lg border border-ink-700 bg-ink-900 p-3 text-sm">
-                <p className="font-semibold text-white">
+              <li key={p.id} className="rounded-nested bg-surface-alt p-3 text-sm">
+                <p className="font-semibold text-ink">
                   {nombreJuego(p.videojuegoId)} · {p.modo}{p.mapa ? ` · ${p.mapa}` : ''}
                 </p>
-                <p className="text-slate-400">
+                <p className="text-mid-gray">
                   {p.fecha && new Date(p.fecha).toLocaleString()} · {p.duracionMinutos} min · {p.estado}
                   {p.resultado ? ` · ${p.resultado}` : ''}
                 </p>
-                <ul className="mt-2 space-y-0.5 text-slate-300">
+                <ul className="mt-2 space-y-0.5 text-ink-soft">
                   {(p.participantes || []).map((x, i) => (
                     <li key={i}>
-                      <span className="text-gold">{nombreJugador(x.jugadorId)}</span>
+                      <span className="font-medium text-ink">{nombreJugador(x.jugadorId)}</span>
                       {x.resultadoIndividual ? ` (${x.resultadoIndividual})` : ''}
                       {x.metricas && Object.keys(x.metricas).length > 0 &&
                         ' — ' + Object.entries(x.metricas).map(([k, v]) => `${k}: ${v}`).join(', ')}
@@ -91,7 +91,7 @@ function Historial({ jugadores, equipos, videojuegos, refresco }) {
               </li>
             ))}
           </ul>
-          <div className="mt-4 flex items-center justify-center gap-3 text-sm text-slate-400">
+          <div className="mt-4 flex items-center justify-center gap-3 text-sm text-mid-gray">
             <Boton variante="secundario" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>Anterior</Boton>
             <span>Página {pagina + 1} de {Math.max(datos.totalPages, 1)}</span>
             <Boton variante="secundario" disabled={pagina + 1 >= datos.totalPages} onClick={() => setPagina(pagina + 1)}>Siguiente</Boton>
@@ -157,7 +157,7 @@ function Registro({ jugadores, equipos, videojuegos, alCrear }) {
 
   return (
     <Tarjeta>
-      <h2 className="mb-4 text-lg font-bold text-white">Registrar partida</h2>
+      <Subtitulo className="mb-4">Registrar partida</Subtitulo>
       <form onSubmit={enviar} className="space-y-4">
         <div className="grid gap-4 md:grid-cols-3">
           <Selector etiqueta="Videojuego" required value={form.videojuegoId} onChange={(e) => { setForm({ ...form, videojuegoId: e.target.value, modo: '' }); setParticipantes(participantes.map((p) => ({ ...p, metricas: {} }))) }}>
@@ -185,10 +185,10 @@ function Registro({ jugadores, equipos, videojuegos, alCrear }) {
           <Campo etiqueta="ID torneo (opcional)" value={form.torneoId} onChange={set('torneoId')} />
         </div>
 
-        <h3 className="font-bold text-white">Participantes</h3>
-        {!juego && <p className="text-sm text-slate-500">Elige un videojuego para ver sus métricas.</p>}
+        <h3 className="font-semibold text-ink">Participantes</h3>
+        {!juego && <p className="text-sm text-mid-gray">Elige un videojuego para ver sus métricas.</p>}
         {participantes.map((p, i) => (
-          <div key={i} className="rounded-lg border border-ink-700 bg-ink-900 p-3">
+          <Bloque key={i}>
             <div className="grid gap-3 md:grid-cols-4">
               <Selector etiqueta="Jugador" required value={p.jugadorId} onChange={(e) => setPart(i, 'jugadorId', e.target.value)}>
                 <option value="">Selecciona…</option>
@@ -222,7 +222,7 @@ function Registro({ jugadores, equipos, videojuegos, alCrear }) {
                 Quitar
               </Boton>
             )}
-          </div>
+          </Bloque>
         ))}
         <div className="flex gap-2">
           <Boton type="button" variante="secundario" onClick={() => setParticipantes([...participantes, participanteVacio()])}>

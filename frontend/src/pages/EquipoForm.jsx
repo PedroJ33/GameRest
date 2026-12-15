@@ -33,7 +33,7 @@ export default function EquipoForm() {
           <Campo etiqueta="Nombre" required value={f.nombre} onChange={set('nombre')} />
           <Campo etiqueta="Tag" required value={f.tag} onChange={set('tag')} />
           <Campo etiqueta="País" required value={f.pais} onChange={set('pais')} />
-          <p className="text-xs text-slate-500">Serás el capitán del equipo.</p>
+          <p className="text-sm text-mid-gray">Serás el capitán del equipo.</p>
           <Aviso>{error}</Aviso>
           <Boton type="submit" disabled={enviando}>Crear equipo</Boton>
         </form>

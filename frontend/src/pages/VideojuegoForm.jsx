@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, mensajeError } from '../lib/api'
-import { Titulo, Tarjeta, Boton, Campo, Aviso, Cargando } from '../components/ui'
+import { Titulo, Tarjeta, Boton, Campo, AreaTexto, Aviso, Cargando } from '../components/ui'
 
 const TIPOS = ['NUMERO', 'TEXTO', 'TIEMPO', 'PORCENTAJE']
 const lista = (t) => t.split(',').map((s) => s.trim()).filter(Boolean)
@@ -88,7 +88,7 @@ export default function VideojuegoForm() {
       <Titulo>{id ? 'Editar videojuego' : 'Nuevo videojuego'}</Titulo>
       {!id && (
         <Tarjeta className="mb-5">
-          <p className="mb-2 text-sm text-slate-400">Importar desde Steam por App ID</p>
+          <p className="mb-2 text-sm text-mid-gray">Importar desde Steam por App ID</p>
           <div className="flex items-end gap-3">
             <div className="flex-1"><Campo etiqueta="Steam App ID" type="number" value={steamId} onChange={(e) => setSteamId(e.target.value)} /></div>
             <Boton type="button" variante="secundario" onClick={importar} disabled={guardando || !steamId}>Importar</Boton>
@@ -103,14 +103,8 @@ export default function VideojuegoForm() {
         <Campo etiqueta="Desarrolladora" value={f.desarrolladora} onChange={cambiar('desarrolladora')} />
         <Campo etiqueta="Fecha de lanzamiento" type="date" value={f.fechaLanzamiento} onChange={cambiar('fechaLanzamiento')} />
         <Campo etiqueta="Steam App ID" type="number" value={f.steamAppId} onChange={cambiar('steamAppId')} />
-        <label className="block text-sm">
-          <span className="mb-1 block text-slate-400">Atributos específicos (clave=valor por línea)</span>
-          <textarea rows={3} value={f.atributos} onChange={cambiar('atributos')} className="w-full rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-white outline-none focus:border-accent" />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block text-slate-400">Métricas de partida (nombre, TIPO, si/no obligatoria; una por línea. Tipos: {TIPOS.join(', ')})</span>
-          <textarea rows={3} value={f.metricas} onChange={cambiar('metricas')} className="w-full rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-white outline-none focus:border-accent" />
-        </label>
+        <AreaTexto etiqueta="Atributos específicos (clave=valor por línea)" rows={3} value={f.atributos} onChange={cambiar('atributos')} />
+        <AreaTexto etiqueta={`Métricas de partida (nombre, TIPO, si/no obligatoria; una por línea. Tipos: ${TIPOS.join(', ')})`} rows={3} value={f.metricas} onChange={cambiar('metricas')} />
         <Aviso>{error}</Aviso>
         <div className="flex gap-3">
           <Boton type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</Boton>

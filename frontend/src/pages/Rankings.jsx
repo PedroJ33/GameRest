@@ -81,28 +81,28 @@ export default function Rankings() {
         {!filas ? (
           id ? <Cargando /> : null
         ) : filas.length === 0 ? (
-          <p className="py-10 text-center text-slate-500">Aún no hay puntos en este ranking.</p>
+          <p className="py-10 text-center text-mid-gray">Aún no hay puntos en este ranking.</p>
         ) : (
           <Tarjeta className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-slate-400">
-                <tr><th className="p-2">#</th><th className="p-2">Jugador</th><th className="p-2 text-right">Puntos</th></tr>
+              <thead className="text-caption font-medium uppercase text-mid-gray">
+                <tr><th className="px-2 py-2.5">#</th><th className="px-2 py-2.5">Jugador</th><th className="px-2 py-2.5 text-right">Puntos</th></tr>
               </thead>
-              <tbody className="divide-y divide-ink-700">
+              <tbody className="divide-y divide-hairline">
                 {filas.map((f) => (
                   <tr key={f.jugadorId}>
-                    <td className="p-2 text-gold">{f.posicion}</td>
-                    <td className="p-2">
-                      <Link to={`/jugadores/${f.jugadorId}`} className="font-semibold text-white hover:text-accent-hover">{f.alias}</Link>
+                    <td className="px-2 py-2.5 font-semibold text-ink tabular-nums">{f.posicion}</td>
+                    <td className="px-2 py-2.5">
+                      <Link to={`/jugadores/${f.jugadorId}`} className="font-semibold text-ink underline-offset-4 hover:underline">{f.alias}</Link>
                     </td>
-                    <td className="p-2 text-right text-slate-200">{f.puntos}</td>
+                    <td className="px-2 py-2.5 text-right text-ink">{f.puntos}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </Tarjeta>
         )}
-        <p className="text-xs text-slate-500">3 puntos por victoria, 1 por empate, 0 por derrota.</p>
+        <p className="text-sm text-mid-gray">3 puntos por victoria, 1 por empate, 0 por derrota.</p>
       </div>
     </div>
   )

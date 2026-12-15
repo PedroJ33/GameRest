@@ -41,22 +41,22 @@ export default function Torneos() {
       </div>
       <Aviso>{error}</Aviso>
       {!torneos && !error && <Cargando />}
-      {torneos && torneos.length === 0 && <p className="text-slate-500">No hay torneos.</p>}
+      {torneos && torneos.length === 0 && <p className="text-mid-gray">No hay torneos.</p>}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {torneos?.map((t) => (
           <Link key={t.id} to={`/torneos/${t.id}`}>
-            <Tarjeta className="h-full transition hover:border-accent">
+            <Tarjeta className="h-full transition hover:border-ink">
               <div className="mb-2 flex items-start justify-between gap-2">
-                <h2 className="text-lg font-bold text-white">{t.nombre}</h2>
+                <h2 className="text-lg font-semibold text-ink">{t.nombre}</h2>
                 <Etiqueta>{t.estado}</Etiqueta>
               </div>
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-mid-gray">
                 {t.formato} · {t.tipo}
               </p>
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-mid-gray">
                 {t.fechaInicio} → {t.fechaFin}
               </p>
-              <p className="mt-2 text-sm text-gold">{t.inscritos?.length ?? 0} inscritos</p>
+              <p className="mt-2 text-sm font-semibold text-ink">{t.inscritos?.length ?? 0} inscritos</p>
             </Tarjeta>
           </Link>
         ))}

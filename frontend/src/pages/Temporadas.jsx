@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import api, { mensajeError } from '../lib/api'
-import { Aviso, Boton, Campo, Cargando, Etiqueta, Selector, Tarjeta, Titulo } from '../components/ui'
+import { Aviso, Boton, Campo, Cargando, Etiqueta, Selector, Subtitulo, Tarjeta, Titulo } from '../components/ui'
 
 const VACIO = { nombre: '', fechaInicio: '', fechaFin: '' }
 const metricas = (m) => Object.entries(m || {}).map(([k, v]) => `${k}: ${v}`).join(' · ') || '—'
@@ -66,14 +66,14 @@ export default function Temporadas() {
         {!lista ? (
           <Cargando />
         ) : lista.length === 0 ? (
-          <p className="py-10 text-center text-slate-500">No hay temporadas.</p>
+          <p className="py-10 text-center text-mid-gray">No hay temporadas.</p>
         ) : (
           lista.map((t) => (
             <Tarjeta key={t.id}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-bold text-white">{t.nombre}</h2>
-                  <p className="text-sm text-slate-400">{t.fechaInicio} → {t.fechaFin}</p>
+                  <Subtitulo>{t.nombre}</Subtitulo>
+                  <p className="text-sm text-mid-gray">{t.fechaInicio} → {t.fechaFin}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Etiqueta>{t.estado}</Etiqueta>
@@ -115,7 +115,7 @@ function Resumen({ temporadaId }) {
     .sort((a, b) => b.victorias - a.victorias || b.porcentajeVictorias - a.porcentajeVictorias)
 
   return (
-    <div className="mt-4 space-y-3 border-t border-ink-700 pt-4">
+    <div className="mt-4 space-y-3 border-t border-hairline pt-4">
       <Aviso>{error}</Aviso>
       <div className="w-full sm:w-64">
         <Selector etiqueta="Videojuego" value={juego} onChange={(e) => setJuego(e.target.value)}>
@@ -124,25 +124,25 @@ function Resumen({ temporadaId }) {
         </Selector>
       </div>
       {visibles.length === 0 ? (
-        <p className="text-sm text-slate-500">Aún no hay estadísticas en esta temporada.</p>
+        <p className="text-sm text-mid-gray">Aún no hay estadísticas en esta temporada.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="text-slate-400">
+            <thead className="text-caption font-medium uppercase text-mid-gray">
               <tr>
-                <th className="p-2">Jugador</th><th className="p-2">Videojuego</th><th className="p-2">Partidas</th><th className="p-2">V</th><th className="p-2">D</th>
-                <th className="p-2">% victorias</th><th className="p-2">Habilidad</th><th className="p-2">Métricas promedio</th>
+                <th className="px-2 py-2.5">Jugador</th><th className="px-2 py-2.5">Videojuego</th><th className="px-2 py-2.5">Partidas</th><th className="px-2 py-2.5">V</th><th className="px-2 py-2.5">D</th>
+                <th className="px-2 py-2.5">% victorias</th><th className="px-2 py-2.5">Habilidad</th><th className="px-2 py-2.5">Métricas promedio</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-ink-700">
+            <tbody className="divide-y divide-hairline">
               {visibles.map((f) => (
                 <tr key={f.id}>
-                  <td className="p-2 font-semibold text-white">{alias[f.jugadorId] || f.jugadorId}</td>
-                  <td className="p-2">{titulo[f.videojuegoId] || f.videojuegoId}</td>
-                  <td className="p-2">{f.partidasJugadas}</td><td className="p-2">{f.victorias}</td><td className="p-2">{f.derrotas}</td>
-                  <td className="p-2">{f.porcentajeVictorias}%</td>
-                  <td className="p-2 text-gold">{f.puntajeHabilidad ?? '—'}</td>
-                  <td className="p-2 text-slate-400">{metricas(f.metricasPromedio)}</td>
+                  <td className="px-2 py-2.5 font-semibold text-ink">{alias[f.jugadorId] || f.jugadorId}</td>
+                  <td className="px-2 py-2.5">{titulo[f.videojuegoId] || f.videojuegoId}</td>
+                  <td className="px-2 py-2.5">{f.partidasJugadas}</td><td className="px-2 py-2.5">{f.victorias}</td><td className="px-2 py-2.5">{f.derrotas}</td>
+                  <td className="px-2 py-2.5">{f.porcentajeVictorias}%</td>
+                  <td className="px-2 py-2.5 font-semibold text-ink tabular-nums">{f.puntajeHabilidad ?? '—'}</td>
+                  <td className="px-2 py-2.5 text-mid-gray">{metricas(f.metricasPromedio)}</td>
                 </tr>
               ))}
             </tbody>

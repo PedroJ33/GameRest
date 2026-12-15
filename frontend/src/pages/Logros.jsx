@@ -81,21 +81,21 @@ export default function Logros() {
         {!lista ? (
           <Cargando />
         ) : lista.length === 0 ? (
-          <p className="py-10 text-center text-slate-500">No hay logros.</p>
+          <p className="py-10 text-center text-mid-gray">No hay logros.</p>
         ) : (
           <Tarjeta className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-slate-400">
-                <tr><th className="p-2">Nombre</th><th className="p-2">Descripción</th><th className="p-2">Condición</th><th className="p-2">Puntos</th><th className="p-2" /></tr>
+              <thead className="text-caption font-medium uppercase text-mid-gray">
+                <tr><th className="px-2 py-2.5">Nombre</th><th className="px-2 py-2.5">Descripción</th><th className="px-2 py-2.5">Condición</th><th className="px-2 py-2.5">Puntos</th><th className="px-2 py-2.5" /></tr>
               </thead>
-              <tbody className="divide-y divide-ink-700">
+              <tbody className="divide-y divide-hairline">
                 {lista.map((l) => (
                   <tr key={l.id}>
-                    <td className="p-2 font-semibold text-white">{l.nombre}</td>
-                    <td className="p-2 text-slate-300">{l.descripcion}</td>
-                    <td className="p-2"><Etiqueta>{l.condicion?.tipo} ≥ {l.condicion?.valorObjetivo}</Etiqueta></td>
-                    <td className="p-2 text-gold">{l.puntos}</td>
-                    <td className="space-x-2 p-2 text-right">
+                    <td className="px-2 py-2.5 font-semibold text-ink">{l.nombre}</td>
+                    <td className="px-2 py-2.5 text-ink-soft">{l.descripcion}</td>
+                    <td className="px-2 py-2.5"><Etiqueta>{l.condicion?.tipo} ≥ {l.condicion?.valorObjetivo}</Etiqueta></td>
+                    <td className="px-2 py-2.5 font-semibold text-ink tabular-nums">{l.puntos}</td>
+                    <td className="space-x-2 px-2 py-2.5 text-right">
                       <Boton variante="secundario" onClick={() => abrir(l)}>Editar</Boton>
                       <Boton variante="peligro" onClick={() => eliminar(l)}>Eliminar</Boton>
                     </td>

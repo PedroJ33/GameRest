@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api, { mensajeError } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { Titulo, Tarjeta, Boton, Selector, Aviso, Etiqueta, Cargando } from '../components/ui'
+import { Titulo, Tarjeta, Boton, Selector, Subtitulo, Aviso, Etiqueta, Cargando } from '../components/ui'
 
 const REFRESCO_MS = 5000
 
@@ -125,12 +125,12 @@ export default function Emparejamiento() {
         <Aviso tipo="ok">{info}</Aviso>
 
         <Tarjeta>
-          <h2 className="mb-2 text-lg font-bold text-white">Mi estado</h2>
+          <Subtitulo className="mb-2">Mi estado</Subtitulo>
           <div aria-live="polite">
             {!estado ? (
               <Cargando />
             ) : enCola ? (
-              <p className="text-slate-300">
+              <p className="text-ink-soft">
                 <Etiqueta>EN COLA</Etiqueta>{' '}
                 {nombreJuego(estado.videojuegoId)} · {estado.modo}
                 {estado.posicion != null && <> · posición {estado.posicion}</>}
@@ -138,30 +138,30 @@ export default function Emparejamiento() {
                 {estado.jugadoresEnCola != null && <> · {estado.jugadoresEnCola} en la cola</>}
               </p>
             ) : emparejado ? (
-              <div className="space-y-1 text-slate-300">
+              <div className="space-y-1 text-ink-soft">
                 <p>
                   <Etiqueta>EMPAREJADO</Etiqueta>{' '}
                   {p ? `${nombreJuego(p.videojuegoId)} · ${p.modo}${p.mapa ? ` · ${p.mapa}` : ''}` : 'Ya tienes una partida en curso.'}
                 </p>
                 {p && (
-                  <p className="text-sm text-slate-400">
+                  <p className="text-sm text-mid-gray">
                     {p.participantes?.length ?? 0} participantes · transcurrido {mmss(p.tiempoTranscurridoSegundos)}
                   </p>
                 )}
-                <Link to="/en-curso" className="text-sm font-semibold text-accent-hover underline">Ver partidas en curso</Link>
+                <Link to="/en-curso" className="text-sm font-semibold text-ink underline-offset-4 hover:underline">Ver partidas en curso</Link>
               </div>
             ) : (
-              <p className="text-slate-300"><Etiqueta>LIBRE</Etiqueta> No estás en ninguna cola.</p>
+              <p className="text-ink-soft"><Etiqueta>LIBRE</Etiqueta> No estás en ninguna cola.</p>
             )}
           </div>
         </Tarjeta>
 
         <Tarjeta>
-          <h2 className="mb-3 text-lg font-bold text-white">Cola</h2>
+          <Subtitulo className="mb-3">Cola</Subtitulo>
           {!juegos ? (
             <Cargando />
           ) : juegos.length === 0 ? (
-            <p className="text-slate-500">No hay videojuegos con modos disponibles.</p>
+            <p className="text-mid-gray">No hay videojuegos con modos disponibles.</p>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               <Selector etiqueta="Videojuego" value={juegoId} onChange={cambiarJuego}>
@@ -183,23 +183,23 @@ export default function Emparejamiento() {
 
         {juegos?.length > 0 && (
           <Tarjeta className="overflow-x-auto">
-            <h2 className="mb-2 text-lg font-bold text-white">En espera</h2>
+            <Subtitulo className="mb-2">En espera</Subtitulo>
             {!espera ? (
               <Cargando />
             ) : espera.length === 0 ? (
-              <p className="py-6 text-center text-slate-500">Nadie espera en esta cola.</p>
+              <p className="py-6 text-center text-mid-gray">Nadie espera en esta cola.</p>
             ) : (
               <table className="w-full text-left text-sm">
                 <caption className="sr-only">Jugadores esperando en {juego?.titulo} · {modo}</caption>
-                <thead className="text-slate-400">
-                  <tr><th className="p-2">Alias</th><th className="p-2">Puntaje de habilidad</th><th className="p-2">Espera</th></tr>
+                <thead className="text-caption font-medium uppercase text-mid-gray">
+                  <tr><th className="p-2 font-medium">Alias</th><th className="p-2 font-medium">Puntaje de habilidad</th><th className="p-2 font-medium">Espera</th></tr>
                 </thead>
-                <tbody className="divide-y divide-ink-700">
+                <tbody className="divide-y divide-hairline">
                   {espera.map((e) => (
                     <tr key={e.jugadorId}>
-                      <td className="p-2 font-semibold text-white">{e.alias}{e.jugadorId === usuario.id && ' (tú)'}</td>
-                      <td className="p-2 text-gold">{Number(e.puntajeHabilidad).toFixed(1)}</td>
-                      <td className="p-2 text-slate-300">{mmss(e.esperaSegundos)}</td>
+                      <td className="p-2.5 font-semibold text-ink">{e.alias}{e.jugadorId === usuario.id && ' (tú)'}</td>
+                      <td className="p-2.5 font-semibold tabular-nums text-ink">{Number(e.puntajeHabilidad).toFixed(1)}</td>
+                      <td className="p-2.5 text-ink-soft">{mmss(e.esperaSegundos)}</td>
                     </tr>
                   ))}
                 </tbody>

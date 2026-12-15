@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, mensajeError } from '../lib/api'
-import { Aviso, Campo, Cargando, Etiqueta, Tarjeta, Titulo } from '../components/ui'
+import { Aviso, Campo, Cargando, Etiqueta, Tarjeta, Titulo, claseBoton } from '../components/ui'
 
 export default function Equipos() {
   const [equipos, setEquipos] = useState(null)
@@ -24,7 +24,7 @@ export default function Equipos() {
     <div>
       <Titulo
         accion={
-          <Link to="/equipos/nuevo" className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover">
+          <Link to="/equipos/nuevo" className={claseBoton('primario')}>
             Nuevo equipo
           </Link>
         }
@@ -38,18 +38,18 @@ export default function Equipos() {
       {!equipos && !error ? (
         <Cargando />
       ) : equipos && equipos.length === 0 ? (
-        <p className="py-10 text-center text-slate-500">No hay equipos.</p>
+        <p className="py-10 text-center text-sm text-mid-gray">No hay equipos.</p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {(equipos || []).map((e) => (
             <Link key={e.id} to={`/equipos/${e.id}`}>
-              <Tarjeta className="h-full hover:border-accent">
+              <Tarjeta className="h-full transition-colors hover:border-ink">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-bold text-white">{e.nombre}</h2>
+                  <h2 className="text-lg font-semibold tracking-[-0.01em] text-ink">{e.nombre}</h2>
                   <Etiqueta>{e.tag}</Etiqueta>
                 </div>
-                <p className="mt-1 text-sm text-slate-400">{e.pais}</p>
-                <p className="mt-3 text-sm text-gold">
+                <p className="mt-1 text-sm text-mid-gray">{e.pais}</p>
+                <p className="mt-3 text-sm font-medium text-ink-soft">
                   {(e.miembros || []).filter((m) => !m.fechaSalida).length} miembros activos
                 </p>
               </Tarjeta>

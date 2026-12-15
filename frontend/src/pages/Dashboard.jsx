@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from 'recharts'
 import api, { mensajeError } from '../lib/api'
-import { Titulo, Tarjeta, Aviso, Etiqueta, Cargando } from '../components/ui'
+import { Titulo, Subtitulo, Tarjeta, Aviso, Etiqueta, Metrica, Cargando } from '../components/ui'
+import { GRISES, SERIE, SERIE_2, REJILLA, EJE, TOOLTIP, LEYENDA } from '../lib/grafica'
 
-const COLORES = ['#8b5cf6', '#fbbf24', '#22d3ee', '#34d399', '#f472b6', '#fb923c']
-const TOOLTIP = { contentStyle: { background: '#17142a', border: '1px solid #241f3f', borderRadius: 8 }, itemStyle: { color: '#e2e8f0' }, labelStyle: { color: '#fbbf24' }, cursor: { fill: '#241f3f55' } }
 const hoy = () => new Date().toISOString().slice(0, 10)
 
 // Cada consulta falla por separado: una gráfica sin datos no deja el dashboard en blanco.
@@ -14,9 +13,9 @@ const pedir = (ruta, params) => api.get(ruta, { params }).then((r) => r.data)
 function Grafica({ titulo, descripcion, vacio, children }) {
   return (
     <Tarjeta>
-      <h2 className="mb-3 font-bold text-white">{titulo}</h2>
+      <Subtitulo className="mb-3">{titulo}</Subtitulo>
       {vacio ? (
-        <p className="text-slate-500">Sin datos todavía.</p>
+        <p className="text-mid-gray">Sin datos todavía.</p>
       ) : (
         <div role="img" aria-label={descripcion}>
           <ResponsiveContainer width="100%" height={260}>{children}</ResponsiveContainer>
@@ -58,7 +57,6 @@ export default function Dashboard() {
     ['Jugadores', d.jugadores.length], ['Videojuegos', d.videojuegos.length], ['Equipos', d.equipos.length],
     ['Torneos', d.torneos.length], ['Partidas', d.partidas ?? '—'],
   ]
-  const eje = { stroke: '#94a3b8', fontSize: 12 }
 
   return (
     <div>
@@ -66,8 +64,7 @@ export default function Dashboard() {
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
         {kpis.map(([nombre, valor]) => (
           <Tarjeta key={nombre}>
-            <p className="text-sm text-slate-400">{nombre}</p>
-            <p className="text-4xl font-extrabold text-gold">{valor}</p>
+            <Metrica etiqueta={nombre} valor={valor} />
           </Tarjeta>
         ))}
       </div>
@@ -76,26 +73,26 @@ export default function Dashboard() {
         <Grafica titulo="Jugadores con más victorias" vacio={d.top.length === 0}
           descripcion={`Victorias de los ${d.top.length} mejores jugadores: ${d.top.map((j) => `${j.alias} ${j.victorias}`).join(', ')}`}>
           <BarChart data={d.top} layout="vertical" margin={{ left: 16 }}>
-            <CartesianGrid stroke="#334155" strokeDasharray="3 3" horizontal={false} />
-            <XAxis type="number" allowDecimals={false} {...eje} />
-            <YAxis type="category" dataKey="alias" width={96} {...eje} />
+            <CartesianGrid {...REJILLA} horizontal={false} />
+            <XAxis type="number" allowDecimals={false} {...EJE} />
+            <YAxis type="category" dataKey="alias" width={96} {...EJE} />
             <Tooltip {...TOOLTIP} />
-            <Legend />
-            <Bar dataKey="victorias" name="Victorias" fill="#8b5cf6" isAnimationActive={false} />
-            <Bar dataKey="derrotas" name="Derrotas" fill="#475569" isAnimationActive={false} />
+            <Legend {...LEYENDA} />
+            <Bar dataKey="victorias" name="Victorias" fill={SERIE} radius={[0, 4, 4, 0]} isAnimationActive={false} />
+            <Bar dataKey="derrotas" name="Derrotas" fill={SERIE_2} radius={[0, 4, 4, 0]} isAnimationActive={false} />
           </BarChart>
         </Grafica>
 
         <Grafica titulo="Videojuegos más populares" vacio={d.juegos.length === 0}
           descripcion={`Partidas por videojuego: ${d.juegos.map((j) => `${j.titulo} ${j.partidas}`).join(', ')}`}>
           <BarChart data={d.juegos}>
-            <CartesianGrid stroke="#334155" strokeDasharray="3 3" />
-            <XAxis dataKey="titulo" {...eje} interval={0} tickFormatter={(t) => (t.length > 11 ? `${t.slice(0, 10)}…` : t)} />
-            <YAxis allowDecimals={false} {...eje} />
+            <CartesianGrid {...REJILLA} />
+            <XAxis dataKey="titulo" {...EJE} interval={0} tickFormatter={(t) => (t.length > 11 ? `${t.slice(0, 10)}…` : t)} />
+            <YAxis allowDecimals={false} {...EJE} />
             <Tooltip {...TOOLTIP} />
-            <Legend />
-            <Bar dataKey="partidas" name="Partidas" fill="#fbbf24" isAnimationActive={false} />
-            <Bar dataKey="jugadoresUnicos" name="Jugadores" fill="#22d3ee" isAnimationActive={false} />
+            <Legend {...LEYENDA} />
+            <Bar dataKey="partidas" name="Partidas" fill={SERIE} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+            <Bar dataKey="jugadoresUnicos" name="Jugadores" fill={SERIE_2} radius={[4, 4, 0, 0]} isAnimationActive={false} />
           </BarChart>
         </Grafica>
 
@@ -103,44 +100,44 @@ export default function Dashboard() {
           descripcion={`Partidas por género: ${d.generos.map((g) => `${g.genero} ${g.partidas}`).join(', ')}`}>
           <PieChart>
             <Pie data={d.generos} dataKey="partidas" nameKey="genero" innerRadius={55} outerRadius={95} paddingAngle={2} isAnimationActive={false}>
-              {d.generos.map((g, i) => <Cell key={g.genero} fill={COLORES[i % COLORES.length]} stroke="#17142a" />)}
+              {d.generos.map((g, i) => <Cell key={g.genero} fill={GRISES[i % GRISES.length]} stroke="#ffffff" />)}
             </Pie>
             <Tooltip {...TOOLTIP} />
-            <Legend />
+            <Legend {...LEYENDA} />
           </PieChart>
         </Grafica>
 
         <Grafica titulo="Mejores equipos (efectividad)" vacio={d.mejoresEquipos.length === 0}
           descripcion={`Efectividad de los mejores equipos: ${d.mejoresEquipos.map((e) => `${e.nombre} ${e.efectividad}%`).join(', ')}`}>
           <BarChart data={d.mejoresEquipos} layout="vertical" margin={{ left: 16 }}>
-            <CartesianGrid stroke="#334155" strokeDasharray="3 3" horizontal={false} />
-            <XAxis type="number" domain={[0, 100]} unit="%" {...eje} />
-            <YAxis type="category" dataKey="nombre" width={110} {...eje} />
+            <CartesianGrid {...REJILLA} horizontal={false} />
+            <XAxis type="number" domain={[0, 100]} unit="%" {...EJE} />
+            <YAxis type="category" dataKey="nombre" width={110} {...EJE} />
             <Tooltip {...TOOLTIP} formatter={(v) => `${v}%`} />
-            <Bar dataKey="efectividad" name="Efectividad" fill="#34d399" isAnimationActive={false} />
+            <Bar dataKey="efectividad" name="Efectividad" fill={SERIE} radius={[0, 4, 4, 0]} isAnimationActive={false} />
           </BarChart>
         </Grafica>
 
         <Grafica titulo="Torneos por estado" vacio={torneosPorEstado.length === 0}
           descripcion={`Torneos por estado: ${torneosPorEstado.map((t) => `${t.estado} ${t.total}`).join(', ')}`}>
           <BarChart data={torneosPorEstado}>
-            <CartesianGrid stroke="#334155" strokeDasharray="3 3" />
-            <XAxis dataKey="estado" {...eje} />
-            <YAxis allowDecimals={false} {...eje} />
+            <CartesianGrid {...REJILLA} />
+            <XAxis dataKey="estado" {...EJE} />
+            <YAxis allowDecimals={false} {...EJE} />
             <Tooltip {...TOOLTIP} />
-            <Bar dataKey="total" name="Torneos" fill="#a855f7" isAnimationActive={false} />
+            <Bar dataKey="total" name="Torneos" fill={SERIE} radius={[4, 4, 0, 0]} isAnimationActive={false} />
           </BarChart>
         </Grafica>
 
         <Tarjeta>
-          <h2 className="mb-3 font-bold text-white">Torneos recientes</h2>
+          <Subtitulo className="mb-3">Torneos recientes</Subtitulo>
           {recientes.length === 0 ? (
-            <p className="text-slate-500">Sin torneos.</p>
+            <p className="text-mid-gray">Sin torneos.</p>
           ) : (
-            <ul className="divide-y divide-ink-700">
+            <ul className="divide-y divide-hairline">
               {recientes.map((t) => (
-                <li key={t.id} className="flex items-center justify-between py-2">
-                  <Link to={`/torneos/${t.id}`} className="text-slate-200 hover:text-gold">{t.nombre}</Link>
+                <li key={t.id} className="flex items-center justify-between py-2.5">
+                  <Link to={`/torneos/${t.id}`} className="text-ink underline-offset-4 hover:underline">{t.nombre}</Link>
                   <Etiqueta>{t.estado}</Etiqueta>
                 </li>
               ))}
