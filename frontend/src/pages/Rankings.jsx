@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api, { mensajeError } from '../lib/api'
+import { useAuth } from '../lib/auth'
 import { Titulo, Tarjeta, Boton, Selector, Aviso, Cargando } from '../components/ui'
 
 // Fuente de cada tipo de ranking (J-02): ruta de la lista y campo que se muestra.
@@ -18,6 +19,20 @@ export default function Rankings() {
   const [filas, setFilas] = useState(null)
   const [error, setError] = useState('')
   const [reconstruyendo, setReconstruyendo] = useState(false)
+  const { usuario } = useAuth()
+  // Posición del jugador con sesión (J-02): null = cargando, false = aún sin puntos.
+  const [mia, setMia] = useState(null)
+  // Al cambiar de tipo se alcanza a pedir con el id anterior: solo vale la última consulta.
+  const ultima = useRef('')
+
+  const cargarMia = () => {
+    if (!id || !usuario) return
+    const clave = `${tipo}/${id}`
+    ultima.current = clave
+    api.get(`/rankings/${clave}/jugadores/${usuario.id}`)
+      .then((r) => ultima.current === clave && setMia(r.data))
+      .catch(() => ultima.current === clave && setMia(false))
+  }
 
   useEffect(() => {
     setOpciones([])
@@ -37,6 +52,7 @@ export default function Rankings() {
     api.get(`/rankings/${tipo}/${id}`, { params: { limite } })
       .then((r) => setFilas(r.data))
       .catch((e) => { setFilas([]); setError(mensajeError(e)) })
+    cargarMia()
   }
   useEffect(cargar, [tipo, id, limite])
 
@@ -47,6 +63,7 @@ export default function Rankings() {
     try {
       const r = await api.post(`/rankings/${tipo}/${id}/reconstruir`, null, { params: { limite } })
       setFilas(r.data)
+      cargarMia()
     } catch (e) {
       setError(mensajeError(e))
     } finally {
@@ -78,6 +95,18 @@ export default function Rankings() {
           </Boton>
         </div>
         <Aviso>{error}</Aviso>
+        {id && usuario && mia !== null && (
+          <Tarjeta className="flex items-center justify-between">
+            <span className="text-sm text-slate-400">Tu posición ({usuario.alias})</span>
+            {mia ? (
+              <span className="text-lg font-bold text-white">
+                #{mia.posicion} <span className="text-sm font-normal text-slate-400">· {mia.puntos} pts</span>
+              </span>
+            ) : (
+              <span className="text-sm text-slate-500">Aún sin puntos en este ranking</span>
+            )}
+          </Tarjeta>
+        )}
         {!filas ? (
           id ? <Cargando /> : null
         ) : filas.length === 0 ? (
